@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-400: #5666ff;
+  --color-brand-500: #4353ff;
+  --color-brand-600: #3442e8;
+  --color-brand-700: #2a37e5;
+  --color-brand-800: #222bc4;
+  --color-brand-900: #1d25a8;
+  --color-surface-input: #f3f5fa;
+  --color-surface-app: #f4f6fb;
+  --color-canvas-start: #c9d6ff;
+  --color-canvas-mid: #e7eafc;
+  --color-canvas-end: #fde4de;
+  --shadow-glass: 0 28px 70px -18px rgb(39 51 214 / 0.24);
+  --shadow-cta: 0 12px 24px -8px rgb(42 55 229 / 0.55);
+  --shadow-sheet: 0 -12px 30px rgb(15 23 42 / 0.08);
+}
