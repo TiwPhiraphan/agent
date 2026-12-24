@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
-import session, { type SessionFailure } from '../../lib/session'
+import session, { type HttpMethod, type ServerTarget, type SessionFailure } from '../../lib/session'
+import { loginToMysave, setPersistentSessionCookie } from '../lib/mysaveAuth'
 import withAuth from '../lib/withAuth'
 import { type Environment } from '../types/bindings'
 import type { Result as InfoResult } from '../types/mysave/info'
@@ -16,6 +17,22 @@ import type {
     Payload as PrintLabelPayload,
     Result as PrintLabelResult,
 } from '../types/mysave/print-label'
+import type {
+    Payload as PrintReceiptPayload,
+    Result as PrintReceiptResult,
+} from '../types/mysave/print-receipt'
+import type {
+    Payload as PickupAnalysisPayload,
+    Result as PickupAnalysisResult,
+} from '../types/mysave/pickup-analysis'
+import type {
+    Payload as PickupListPayload,
+    Result as PickupListResult,
+} from '../types/mysave/pickup-list'
+import type {
+    Payload as PickupNoticePayload,
+    Result as PickupNoticeResult,
+} from '../types/mysave/pickup-notice'
 import type { Result as RechargeCheckResult } from '../types/mysave/recharge-check'
 import type {
     Payload as RechargeListPayload,
@@ -23,6 +40,77 @@ import type {
 } from '../types/mysave/recharge-list'
 
 const MYSAVE_BASE = 'https://api.mysave.co/express_v2'
+const VALID_EXPRESS_CODES = new Set(['', 'FLASH', 'KEX', 'THAIPOST'])
+
+function isValidDateTime(value: unknown): value is string {
+    if (typeof value !== 'string') return false
+    const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value)
+    if (
+        !match ||
+        Number(match[2]) > 23 ||
+        Number(match[3]) > 59 ||
+        Number(match[4]) > 59
+    ) return false
+    const date = new Date(`${match[1]}T12:00:00+07:00`)
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === match[1]
+}
+
+async function refreshMysaveToken(ctx: Context<Environment>): Promise<string | null> {
+    const { MYSAVE_ACCESS_PHONE, ADMIN_USERNAME, SESSION_SECRET, SESSION_NAME } = ctx.env
+    if (!MYSAVE_ACCESS_PHONE || !ADMIN_USERNAME || !SESSION_SECRET || !SESSION_NAME) {
+        return null
+    }
+    const loginResult = await loginToMysave(MYSAVE_ACCESS_PHONE)
+    if (!loginResult.ok) return null
+
+    ctx.set('token', loginResult.token)
+    if (loginResult.agentId) {
+        ctx.set('agentId', loginResult.agentId)
+    }
+    await setPersistentSessionCookie(ctx, ADMIN_USERNAME, loginResult.token, loginResult.agentId)
+    return loginResult.token
+}
+
+async function fetchMysave<Req = unknown, Res extends { code: number; msg: string; data: unknown } = { code: number; msg: string; data: unknown }>(
+    ctx: Context<Environment>,
+    method: HttpMethod,
+    url: ServerTarget,
+    payload?: Req,
+    options: Pick<RequestInit, 'signal'> = {},
+): Promise<Res | SessionFailure> {
+    const sess = new session.init(ctx.get('token'))
+    const result = await sess.fetch<Req, Res>(method, url, payload, options)
+    if (result.code === 401) {
+        const freshToken = await refreshMysaveToken(ctx)
+        if (freshToken) {
+            const retrySess = new session.init(freshToken)
+            return retrySess.fetch<Req, Res>(method, url, payload, options)
+        }
+    }
+    return result
+}
+
+async function resolveAgentId(
+    ctx: Context<Environment>,
+): Promise<{ ok: true; agentId: string } | { ok: false; response: Response }> {
+    const existing = ctx.get('agentId')
+    if (existing) return { ok: true, agentId: existing }
+
+    const infoResult = await fetchMysave<undefined, InfoResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/agent/getAgentInfo`,
+        undefined,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    if (infoResult.code !== 200 || !infoResult.data?.id) {
+        return {
+            ok: false,
+            response: forwardJsonResult(ctx, infoResult, 'ไม่สามารถอ่านข้อมูลร้านค้าได้'),
+        }
+    }
+    return { ok: true, agentId: infoResult.data.id }
+}
 
 function forwardJsonResult<T extends { code: number; msg: string; data: unknown }>(
     ctx: Context<Environment>,
@@ -48,8 +136,8 @@ const mysave = new Hono<Environment>()
 mysave.use('*', withAuth)
 
 mysave.get('/info', async (ctx) => {
-    const sess = new session.init(ctx.get('token'))
-    const result = await sess.fetch<undefined, InfoResult>(
+    const result = await fetchMysave<undefined, InfoResult>(
+        ctx,
         'GET',
         `${MYSAVE_BASE}/agent/getAgentInfo`,
         undefined,
@@ -70,24 +158,11 @@ mysave.post('/package-list', async (ctx) => {
         )
     }
 
-    const validDateTime = (value: unknown): value is string => {
-        if (typeof value !== 'string') return false
-        const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value)
-        if (
-            !match ||
-            Number(match[2]) > 23 ||
-            Number(match[3]) > 59 ||
-            Number(match[4]) > 59
-        ) return false
-        const date = new Date(`${match[1]}T12:00:00+07:00`)
-        return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === match[1]
-    }
-
     const startTime = body.startTime
     const endTime = body.endTime
     if (
-        !validDateTime(startTime) ||
-        !validDateTime(endTime) ||
+        !isValidDateTime(startTime) ||
+        !isValidDateTime(endTime) ||
         startTime > endTime
     ) {
         return ctx.json(
@@ -120,7 +195,7 @@ mysave.post('/package-list', async (ctx) => {
         !Number.isInteger(pageSize) ||
         pageSize < 1 ||
         pageSize > 100 ||
-        !['', 'FLASH', 'KEX', 'THAIPOST'].includes(expressCode) ||
+        !VALID_EXPRESS_CODES.has(expressCode) ||
         !validStatuses.has(pkgStatus) ||
         expressPkgNum.length > 45 ||
         textFilters.some((value) => value !== undefined && typeof value !== 'string') ||
@@ -135,20 +210,9 @@ mysave.post('/package-list', async (ctx) => {
         )
     }
 
-    const sess = new session.init(ctx.get('token'))
-    let agentId = ctx.get('agentId')
-    if (!agentId) {
-        const infoResult = await sess.fetch<undefined, InfoResult>(
-            'GET',
-            `${MYSAVE_BASE}/agent/getAgentInfo`,
-            undefined,
-            { signal: AbortSignal.timeout(15_000) },
-        )
-        if (infoResult.code !== 200 || !infoResult.data?.id) {
-            return forwardJsonResult(ctx, infoResult, 'ไม่สามารถอ่านข้อมูลร้านค้าสำหรับค้นหาพัสดุได้')
-        }
-        agentId = infoResult.data.id
-    }
+    const agentResult = await resolveAgentId(ctx)
+    if (!agentResult.ok) return agentResult.response
+    const agentId = agentResult.agentId
 
     const payload: PackageListPayload = {
         agentId,
@@ -168,7 +232,8 @@ mysave.post('/package-list', async (ctx) => {
         isSender: '',
         payStatus: 2,
     }
-    const result = await sess.fetch<PackageListPayload, PackageListResult>(
+    const result = await fetchMysave<PackageListPayload, PackageListResult>(
+        ctx,
         'POST',
         `${MYSAVE_BASE}/pkgInfo/queryListWithoutNoPay`,
         payload,
@@ -194,9 +259,9 @@ mysave.post('/package-cancel', async (ctx) => {
         )
     }
 
-    const sess = new session.init(ctx.get('token'))
     const payload: PackageCancelPayload = { pkgId, cancelReason }
-    const result = await sess.fetch<PackageCancelPayload, PackageCancelResult>(
+    const result = await fetchMysave<PackageCancelPayload, PackageCancelResult>(
+        ctx,
         'POST',
         `${MYSAVE_BASE}/express/cancelExpressPkg`,
         payload,
@@ -225,15 +290,217 @@ mysave.post('/print-label', async (ctx) => {
         )
     }
 
-    const sess = new session.init(ctx.get('token'))
     const payload: PrintLabelPayload = body.map((row) => row.trim())
-    const result = await sess.fetch<PrintLabelPayload, PrintLabelResult>(
+    const result = await fetchMysave<PrintLabelPayload, PrintLabelResult>(
+        ctx,
         'POST',
         `${MYSAVE_BASE}/express/printPkgWayBill/V2`,
         payload,
         { signal: AbortSignal.timeout(30_000) },
     )
     return forwardJsonResult(ctx, result, 'ไม่สามารถพิมพ์ใบปะหน้าได้')
+})
+
+mysave.post('/print-receipt', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<PrintReceiptPayload>>()
+        .catch(() => null)
+
+    const cashCounterId = typeof body?.cashCounterId === 'string'
+        ? body.cashCounterId.trim()
+        : ''
+
+    if (!cashCounterId || cashCounterId.length > 100) {
+        return ctx.json(
+            { code: 400, msg: 'ไม่พบเลขชุดพัสดุสำหรับพิมพ์ใบเสร็จ', data: null },
+            400,
+        )
+    }
+
+    const payload: PrintReceiptPayload = { cashCounterId }
+    const result = await fetchMysave<PrintReceiptPayload, PrintReceiptResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/printReceipt`,
+        payload,
+        { signal: AbortSignal.timeout(30_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถพิมพ์ใบเสร็จได้')
+})
+
+mysave.post('/pickup-analysis', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<Omit<PickupAnalysisPayload, 'agentId'>>>()
+        .catch(() => null)
+
+    if (!body || !isValidDateTime(body.date)) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณาระบุวันที่สำหรับสรุปยอดเข้ารับให้ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const pageIndex =
+        typeof body.pageIndex === 'number' && Number.isInteger(body.pageIndex) && body.pageIndex >= 1
+            ? body.pageIndex
+            : 1
+    const pageSize =
+        typeof body.pageSize === 'number' && Number.isInteger(body.pageSize) && body.pageSize >= 1 && body.pageSize <= 50
+            ? body.pageSize
+            : 20
+
+    const agentResult = await resolveAgentId(ctx)
+    if (!agentResult.ok) return agentResult.response
+
+    const payload: PickupAnalysisPayload = {
+        agentId: agentResult.agentId,
+        date: body.date,
+        pageIndex,
+        pageSize,
+    }
+    const result = await fetchMysave<PickupAnalysisPayload, PickupAnalysisResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/pkgInfo/queryDayAnalysisList`,
+        payload,
+        { signal: AbortSignal.timeout(20_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดสรุปยอดเข้ารับประจำวันได้')
+})
+
+mysave.post('/pickup-list', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<PickupListPayload>>()
+        .catch(() => null)
+
+    if (!body) {
+        return ctx.json(
+            { code: 400, msg: 'ข้อมูลค้นหาประวัติการเรียกรับไม่ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const startTime = typeof body.startTime === 'string' ? body.startTime.trim() : ''
+    const endTime = typeof body.endTime === 'string' ? body.endTime.trim() : ''
+    if (
+        (startTime !== '' && !isValidDateTime(startTime)) ||
+        (endTime !== '' && !isValidDateTime(endTime)) ||
+        (startTime !== '' && endTime !== '' && startTime > endTime)
+    ) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณาระบุช่วงวันที่สำหรับรายการเรียกรับให้ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const expressCode = typeof body.expressCode === 'string' ? body.expressCode : ''
+    const pageIndex = body.pageIndex
+    const pageSize = body.pageSize
+    if (
+        !VALID_EXPRESS_CODES.has(expressCode) ||
+        typeof pageIndex !== 'number' ||
+        !Number.isInteger(pageIndex) ||
+        pageIndex < 1 ||
+        typeof pageSize !== 'number' ||
+        !Number.isInteger(pageSize) ||
+        pageSize < 1 ||
+        pageSize > 50
+    ) {
+        return ctx.json(
+            { code: 400, msg: 'ตัวกรองรายการเรียกรับพัสดุไม่ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const payload: PickupListPayload = {
+        expressCode,
+        startTime,
+        endTime,
+        pageIndex,
+        pageSize,
+    }
+    const result = await fetchMysave<PickupListPayload, PickupListResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/pickupInformation/queryPickupAnalysis`,
+        payload,
+        { signal: AbortSignal.timeout(20_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดประวัติการเรียกรับพัสดุได้')
+})
+
+mysave.post('/pickup-notice', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<PickupNoticePayload>>()
+        .catch(() => null)
+
+    if (!body) {
+        return ctx.json(
+            { code: 400, msg: 'ข้อมูลแจ้งเข้ารับพัสดุไม่ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const expressCode = typeof body.expressCode === 'string' ? body.expressCode.trim().toUpperCase() : ''
+    const estimateParcelNumber = typeof body.estimateParcelNumber === 'string'
+        ? body.estimateParcelNumber.trim()
+        : ''
+    const parcelCount = Number(estimateParcelNumber)
+    const srcName = typeof body.srcName === 'string' ? body.srcName.trim() : ''
+    const srcPhone = typeof body.srcPhone === 'string' ? body.srcPhone.trim() : ''
+    const srcDetailAddress = typeof body.srcDetailAddress === 'string' ? body.srcDetailAddress.trim() : ''
+    const srcDistrictName = typeof body.srcDistrictName === 'string' ? body.srcDistrictName.trim() : ''
+    const srcCityName = typeof body.srcCityName === 'string' ? body.srcCityName.trim() : ''
+    const srcProvinceName = typeof body.srcProvinceName === 'string' ? body.srcProvinceName.trim() : ''
+    const srcPostalCode = typeof body.srcPostalCode === 'string' ? body.srcPostalCode.trim() : ''
+
+    if (expressCode !== 'FLASH') {
+        return ctx.json(
+            { code: 400, msg: 'รองรับการแจ้งเข้ารับเฉพาะขนส่ง FLASH เท่านั้น', data: null },
+            400,
+        )
+    }
+
+    if (
+        !Number.isInteger(parcelCount) ||
+        parcelCount < 1 ||
+        !srcName ||
+        !srcPhone ||
+        !srcDetailAddress ||
+        !srcDistrictName ||
+        !srcCityName ||
+        !srcProvinceName ||
+        !srcPostalCode
+    ) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณากรอกข้อมูลการเรียกเข้ารับพัสดุให้ครบถ้วน', data: null },
+            400,
+        )
+    }
+
+    const payload: PickupNoticePayload = {
+        estimateParcelNumber: String(parcelCount),
+        expressCode: 'FLASH',
+        remark: typeof body.remark === 'string' ? body.remark.trim() : '',
+        srcCityName,
+        srcDetailAddress,
+        srcDistrictName,
+        srcName,
+        srcPhone,
+        srcPostalCode,
+        pno: typeof body.pno === 'string' ? body.pno.trim() : '',
+        srcProvinceName,
+        pickupStaffInfoId: typeof body.pickupStaffInfoId === 'string' ? body.pickupStaffInfoId.trim() : '',
+        estimateTime: typeof body.estimateTime === 'string' ? body.estimateTime.trim() : '',
+    }
+    const result = await fetchMysave<PickupNoticePayload, PickupNoticeResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/express/noticeCourierV2`,
+        payload,
+        { signal: AbortSignal.timeout(25_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถแจ้งขนส่งเข้ารับพัสดุได้')
 })
 
 mysave.post('/recharge-list', async (ctx) => {
@@ -253,8 +520,8 @@ mysave.post('/recharge-list', async (ctx) => {
             ? body.pageSize
             : 5
 
-    const sess = new session.init(ctx.get('token'))
-    const result = await sess.fetch<RechargeListPayload, RechargeListResult>(
+    const result = await fetchMysave<RechargeListPayload, RechargeListResult>(
+        ctx,
         'POST',
         `${MYSAVE_BASE}/agentBillRecharge/rechargeList`,
         { pageIndex, pageSize },
@@ -283,17 +550,22 @@ mysave.get('/recharge-qr', async (ctx) => {
     })
 
     try {
-        const response = await fetch(
-            `${MYSAVE_BASE}/agentBillRecharge/recharge?${params.toString()}`,
-            {
+        const requestQr = (token: string) =>
+            fetch(`${MYSAVE_BASE}/agentBillRecharge/recharge?${params.toString()}`, {
                 method: 'GET',
-                headers: {
-                    Authorization: ctx.get('token'),
-                },
-            },
-        )
+                headers: { Authorization: token },
+            })
 
-        const contentType = response.headers.get('content-type') ?? ''
+        let response = await requestQr(ctx.get('token'))
+        let contentType = response.headers.get('content-type') ?? ''
+
+        if (response.status === 401) {
+            const freshToken = await refreshMysaveToken(ctx)
+            if (freshToken) {
+                response = await requestQr(freshToken)
+                contentType = response.headers.get('content-type') ?? ''
+            }
+        }
         if (!response.ok || contentType.includes('application/json') || contentType.includes('text/')) {
             const text = await response.text().catch(() => '')
             let parsedCode = response.status
@@ -351,8 +623,8 @@ mysave.get('/recharge-qr', async (ctx) => {
 })
 
 mysave.get('/recharge-check', async (ctx) => {
-    const sess = new session.init(ctx.get('token'))
-    const result = await sess.fetch<undefined, RechargeCheckResult>(
+    const result = await fetchMysave<undefined, RechargeCheckResult>(
+        ctx,
         'GET',
         `${MYSAVE_BASE}/agentBillRecharge/gbpay/queryPaymentResult`,
     )

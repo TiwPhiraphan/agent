@@ -3,17 +3,17 @@
 export type Payload = {
     estimateParcelNumber: string, // strnum query with pkgStatus: "12"
     expressCode: "FLASH",
-    remark: "เข้ารับวันนี้ ~ 16:30-17:00 น.",
-    srcCityName: "เมืองมหาสารคาม",
-    srcDetailAddress: "69/8 ตลาดมาลินพลาซ่า",
-    srcDistrictName: "ตลาด",
-    srcName: "พีระพันธุ์ ตะนัน",
-    srcPhone: "0973098549",
-    srcPostalCode: "44000",
-    pno: "",
-    srcProvinceName: "มหาสารคาม",
-    pickupStaffInfoId: "2046266",
-    estimateTime: ""
+    remark: string,
+    srcCityName: string,
+    srcDetailAddress: string,
+    srcDistrictName: string,
+    srcName: string,
+    srcPhone: string,
+    srcPostalCode: string,
+    pno: string,
+    srcProvinceName: string,
+    pickupStaffInfoId: string,
+    estimateTime: string
 }
 
 export type Result = {

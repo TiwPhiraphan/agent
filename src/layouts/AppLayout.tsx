@@ -113,7 +113,7 @@ export default function AppLayout() {
             void fetchInfo()
             return
         }
-        if (error || errorCode !== null) {
+        if (errorCode === 401 || errorCode === 403) {
             void handleLogout()
         }
     }, [initialized, error, errorCode, fetchInfo, deleteInfo, handleLogout])
@@ -145,7 +145,7 @@ export default function AppLayout() {
         )
     }
 
-    if (error || errorCode !== null) {
+    if (errorCode === 401 || errorCode === 403) {
         return (
             <div className="flex min-h-dvh items-center justify-center bg-surface-app">
                 <div role="status" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-medium text-slate-600 shadow-xs">

@@ -15,6 +15,10 @@ import type {
     Payload as PrintLabelPayload,
     Result as PrintLabelResult,
 } from '../../worker/types/mysave/print-label'
+import type {
+    Payload as PrintReceiptPayload,
+    Result as PrintReceiptResult,
+} from '../../worker/types/mysave/print-receipt'
 
 type PackageListPayload = Omit<MySavePackageListPayload, 'agentId'>
 
@@ -37,7 +41,7 @@ type DateRangeValue = Pick<ParcelFilters, 'startDate' | 'startTime' | 'endDate' 
 type ParcelPage = PackageListResult['data']
 type ParcelRecord = ParcelPage['records'][number]
 
-const PAGE_SIZES = [10, 30, 50, 100]
+const PAGE_SIZES = [10, 30, 50, 80, 100]
 const STATUS_OPTIONS = [
     { value: '0', label: 'รอจัดสรร' },
     { value: '1', label: 'เข้ารับแล้ว' },
@@ -79,7 +83,7 @@ function createDefaultFilters(): ParcelFilters {
         receiverPhone: '',
         expressCode: '',
         pkgStatus: '',
-        pageSize: 30,
+        pageSize: 10,
     }
 }
 
@@ -136,6 +140,10 @@ function getTrackingNumber(parcel: ParcelRecord): string {
 
 function hasPrintableLabel(parcel: ParcelRecord): boolean {
     return typeof parcel.carRow === 'string' && parcel.carRow.trim().length > 0
+}
+
+function hasPrintableReceipt(parcel: ParcelRecord): boolean {
+    return typeof parcel.batchNum === 'string' && parcel.batchNum.trim().length > 0
 }
 
 function getParcelFileUrl(path: string | null | undefined): string | null {
@@ -309,15 +317,14 @@ function DateRangePicker({
                                 aria-label={date}
                                 aria-pressed={selected}
                                 onClick={() => selectDate(date)}
-                                className={`mx-auto flex size-8 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums transition ${
-                                    selected
+                                className={`mx-auto flex size-8 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums transition ${selected
                                         ? 'bg-[#168579] font-semibold text-white'
                                         : inRange
-                                          ? 'bg-[#E5F3F0] text-[#126E65]'
-                                          : outsideMonth
-                                            ? 'text-slate-300 hover:bg-slate-100'
-                                            : 'text-slate-700 hover:bg-slate-100'
-                                }`}
+                                            ? 'bg-[#E5F3F0] text-[#126E65]'
+                                            : outsideMonth
+                                                ? 'text-slate-300 hover:bg-slate-100'
+                                                : 'text-slate-700 hover:bg-slate-100'
+                                    }`}
                             >
                                 {Number(date.slice(-2))}
                             </button>
@@ -421,7 +428,7 @@ function DateRangePicker({
 function SelectChevron() {
     return (
         <span
-            className="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-slate-400"
+            className="pointer-events-none absolute inset-y-0 inset-e-0 flex items-center pe-3 text-slate-400"
             aria-hidden="true"
         >
             <svg
@@ -484,33 +491,50 @@ function ActionIcon({
 
 function ParcelActions({
     parcel,
+    printingType,
+    onPrintLabel,
+    onPrintReceipt,
     onDetails,
     onCancel,
 }: {
     parcel: ParcelRecord
+    printingType: 'label' | 'receipt' | null
+    onPrintLabel: () => void
+    onPrintReceipt: () => void
     onDetails: () => void
     onCancel: () => void
 }) {
+    const canPrintLabel = hasPrintableLabel(parcel) || Boolean(getParcelFileUrl(parcel.pkgPath))
+    const canPrintReceipt = hasPrintableReceipt(parcel) || Boolean(getParcelFileUrl(parcel.receiptPath))
+
     return (
         <div className="flex items-center justify-start gap-1.5">
             <ActionIcon
                 label="พิมพ์ใบปะหน้า"
-                href={getParcelFileUrl(parcel.pkgPath)}
-                disabled={!getParcelFileUrl(parcel.pkgPath)}
+                onClick={onPrintLabel}
+                disabled={!canPrintLabel || printingType !== null}
             >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
-                    <path strokeLinecap="round" d="M17 11h.01" />
-                </svg>
+                {printingType === 'label' ? (
+                    <span className="size-4 animate-spin rounded-full border-2 border-[#168579]/30 border-t-[#168579]" aria-hidden="true" />
+                ) : (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
+                        <path strokeLinecap="round" d="M17 11h.01" />
+                    </svg>
+                )}
             </ActionIcon>
             <ActionIcon
                 label="พิมพ์ใบเสร็จ"
-                href={getParcelFileUrl(parcel.receiptPath)}
-                disabled={!getParcelFileUrl(parcel.receiptPath)}
+                onClick={onPrintReceipt}
+                disabled={!canPrintReceipt || printingType !== null}
             >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />
-                </svg>
+                {printingType === 'receipt' ? (
+                    <span className="size-4 animate-spin rounded-full border-2 border-[#168579]/30 border-t-[#168579]" aria-hidden="true" />
+                ) : (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />
+                    </svg>
+                )}
             </ActionIcon>
             <ActionIcon label="รายละเอียดออเดอร์" onClick={onDetails}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
@@ -575,6 +599,11 @@ export default function ParcelsPage() {
     const [refreshKey, setRefreshKey] = useState(0)
     const [selectedParcel, setSelectedParcel] = useState<ParcelRecord | null>(null)
     const [actionNotice, setActionNotice] = useState<string | null>(null)
+    const [actionError, setActionError] = useState<string | null>(null)
+    const [printingAction, setPrintingAction] = useState<{
+        parcelId: string
+        type: 'label' | 'receipt'
+    } | null>(null)
     const [cancelParcel, setCancelParcel] = useState<ParcelRecord | null>(null)
     const [cancelReason, setCancelReason] = useState<CancelReason | ''>('')
     const [cancelLoading, setCancelLoading] = useState(false)
@@ -852,43 +881,132 @@ export default function ParcelsPage() {
         setLabelPrintError(null)
     }
 
+    async function openPrintWindowWithUrl(
+        resolveUrl: () => Promise<string | null>,
+        errorFallback: string,
+    ): Promise<{ ok: true } | { ok: false; error: string }> {
+        const printWindow = window.open('', '_blank')
+        if (!printWindow) {
+            return {
+                ok: false,
+                error: 'เปิดหน้าพิมพ์ไม่ได้ กรุณาอนุญาต popup แล้วลองอีกครั้ง',
+            }
+        }
+
+        printWindow.opener = null
+        try {
+            const printUrl = await resolveUrl()
+            if (!printUrl) {
+                throw new Error(errorFallback)
+            }
+            printWindow.location.href = printUrl
+            return { ok: true }
+        } catch (requestError) {
+            printWindow.close()
+            return {
+                ok: false,
+                error: requestError instanceof Error ? requestError.message : errorFallback,
+            }
+        }
+    }
+
+    async function printSingleLabel(parcel: ParcelRecord) {
+        if (printingAction) return
+        const fallbackUrl = getParcelFileUrl(parcel.pkgPath)
+        if (!hasPrintableLabel(parcel) && !fallbackUrl) return
+
+        setPrintingAction({ parcelId: parcel.id, type: 'label' })
+        setActionError(null)
+        try {
+            const outcome = await openPrintWindowWithUrl(async () => {
+                if (!hasPrintableLabel(parcel)) return fallbackUrl
+                const client = new session.init()
+                const result = await client.fetch<PrintLabelPayload, PrintLabelResult>(
+                    'POST',
+                    '/api/mysave/print-label',
+                    [parcel.carRow.trim()],
+                )
+                const printUrl = result.data?.url ? getParcelFileUrl(result.data.url) : null
+                if (result.code !== 200 || !printUrl) {
+                    if (fallbackUrl) return fallbackUrl
+                    throw new Error(result.msg || 'ไม่สามารถสร้างใบปะหน้าได้')
+                }
+                return printUrl
+            }, 'ไม่สามารถสร้างใบปะหน้าได้')
+
+            if (!outcome.ok) {
+                setActionError(outcome.error)
+                return
+            }
+            setActionNotice(`เปิดใบปะหน้าสำหรับ ${getTrackingNumber(parcel) || parcel.id} แล้ว`)
+        } finally {
+            setPrintingAction(null)
+        }
+    }
+
+    async function printSingleReceipt(parcel: ParcelRecord) {
+        if (printingAction) return
+        const fallbackUrl = getParcelFileUrl(parcel.receiptPath)
+        if (!hasPrintableReceipt(parcel) && !fallbackUrl) return
+
+        setPrintingAction({ parcelId: parcel.id, type: 'receipt' })
+        setActionError(null)
+        try {
+            const outcome = await openPrintWindowWithUrl(async () => {
+                if (!hasPrintableReceipt(parcel)) return fallbackUrl
+                const client = new session.init()
+                const result = await client.fetch<PrintReceiptPayload, PrintReceiptResult>(
+                    'POST',
+                    '/api/mysave/print-receipt',
+                    { cashCounterId: parcel.batchNum.trim() },
+                )
+                const printUrl = result.data?.url ? getParcelFileUrl(result.data.url) : null
+                if (result.code !== 200 || !printUrl) {
+                    if (fallbackUrl) return fallbackUrl
+                    throw new Error(result.msg || 'ไม่สามารถสร้างใบเสร็จได้')
+                }
+                return printUrl
+            }, 'ไม่สามารถสร้างใบเสร็จได้')
+
+            if (!outcome.ok) {
+                setActionError(outcome.error)
+                return
+            }
+            setActionNotice(`เปิดใบเสร็จสำหรับ ${getTrackingNumber(parcel) || parcel.id} แล้ว`)
+        } finally {
+            setPrintingAction(null)
+        }
+    }
+
     async function printSelectedLabels() {
         const selected = data?.records.filter(
             (parcel) => selectedLabelIds.has(parcel.id) && hasPrintableLabel(parcel),
         ) ?? []
         if (!selected.length || labelPrintLoading) return
 
-        const printWindow = window.open('', '_blank')
-        if (!printWindow) {
-            setLabelPrintError('เปิดหน้าพิมพ์ไม่ได้ กรุณาอนุญาต popup แล้วลองอีกครั้ง')
-            return
-        }
-
-        printWindow.opener = null
         setLabelPrintLoading(true)
         setLabelPrintError(null)
         try {
-            const client = new session.init()
-            const result = await client.fetch<PrintLabelPayload, PrintLabelResult>(
-                'POST',
-                '/api/mysave/print-label',
-                selected.map((parcel) => parcel.carRow),
-            )
-            const printUrl = result.data?.url ? getParcelFileUrl(result.data.url) : null
-            if (result.code !== 200 || !printUrl) {
-                throw new Error(result.msg || 'ไม่สามารถสร้างใบปะหน้าได้')
-            }
+            const outcome = await openPrintWindowWithUrl(async () => {
+                const client = new session.init()
+                const result = await client.fetch<PrintLabelPayload, PrintLabelResult>(
+                    'POST',
+                    '/api/mysave/print-label',
+                    selected.map((parcel) => parcel.carRow.trim()),
+                )
+                const printUrl = result.data?.url ? getParcelFileUrl(result.data.url) : null
+                if (result.code !== 200 || !printUrl) {
+                    throw new Error(result.msg || 'ไม่สามารถสร้างใบปะหน้าได้')
+                }
+                return printUrl
+            }, 'ไม่สามารถสร้างใบปะหน้าได้')
 
-            printWindow.location.href = printUrl
+            if (!outcome.ok) {
+                setLabelPrintError(outcome.error)
+                return
+            }
             setSelectedLabelIds(new Set())
             setActionNotice(`เปิดใบปะหน้าสำหรับ ${selected.length} รายการแล้ว`)
-        } catch (requestError) {
-            printWindow.close()
-            setLabelPrintError(
-                requestError instanceof Error
-                    ? requestError.message
-                    : 'ไม่สามารถสร้างใบปะหน้าได้',
-            )
         } finally {
             setLabelPrintLoading(false)
         }
@@ -1098,6 +1216,11 @@ export default function ParcelsPage() {
                     {actionNotice}
                 </p>
             ) : null}
+            {actionError ? (
+                <p role="alert" className="text-sm font-medium text-rose-700">
+                    {actionError}
+                </p>
+            ) : null}
 
             {error ? (
                 <div
@@ -1124,10 +1247,10 @@ export default function ParcelsPage() {
                 <>
                     <div className="hidden overflow-hidden rounded-2xl border border-[#DCE9E7] bg-white sm:flex">
                         <div className="min-w-0 flex-1 overflow-x-auto">
-                            <table className="w-full min-w-[1054px] table-fixed text-left text-sm">
+                            <table className="w-full min-w-263.5 table-auto text-left text-sm">
                                 <thead className="h-12 bg-[#F4F8F7] text-xs font-semibold text-slate-500">
                                     <tr ref={dataHeaderRowRef}>
-                                        <th scope="col" className="w-[44px] min-w-[44px] px-3 py-3.5">
+                                        <th scope="col" className="w-11 min-w-11 px-3 py-3.5">
                                             <input
                                                 ref={selectAllRef}
                                                 type="checkbox"
@@ -1138,12 +1261,12 @@ export default function ParcelsPage() {
                                                 className="size-4 cursor-pointer accent-[#168579] disabled:cursor-not-allowed"
                                             />
                                         </th>
-                                        <th scope="col" className="w-[160px] min-w-[160px] px-5 py-3.5">วันที่</th>
-                                        <th scope="col" className="w-[130px] min-w-[130px] px-5 py-3.5">ขนส่ง</th>
-                                        <th scope="col" className="w-[220px] min-w-[220px] px-5 py-3.5">เลขพัสดุ</th>
-                                        <th scope="col" className="w-[140px] min-w-[140px] px-5 py-3.5">สถานะออเดอร์</th>
-                                        <th scope="col" className="w-[180px] min-w-[180px] px-5 py-3.5">ผู้ส่ง</th>
-                                        <th scope="col" className="w-[180px] min-w-[180px] px-5 py-3.5">ผู้รับ</th>
+                                        <th scope="col" className="w-40 min-w-40 px-5 py-3.5">วันที่</th>
+                                        <th scope="col" className="w-32.5 min-w-32.5 px-5 py-3.5">ขนส่ง</th>
+                                        <th scope="col" className="w-55 min-w-55 px-5 py-3.5">เลขพัสดุ</th>
+                                        <th scope="col" className="w-35 min-w-35 px-5 py-3.5">สถานะออเดอร์</th>
+                                        <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้ส่ง</th>
+                                        <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้รับ</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -1155,7 +1278,7 @@ export default function ParcelsPage() {
                                             }}
                                             className="h-14"
                                         >
-                                            <td className="w-[44px] min-w-[44px] px-3 py-2">
+                                            <td className="w-11 min-w-11 px-3 py-2">
                                                 <input
                                                     type="checkbox"
                                                     checked={selectedLabelIds.has(parcel.id)}
@@ -1165,22 +1288,22 @@ export default function ParcelsPage() {
                                                     className="size-4 cursor-pointer accent-[#168579] disabled:cursor-not-allowed"
                                                 />
                                             </td>
-                                            <td className="w-[160px] min-w-[160px] whitespace-nowrap px-5 py-2 text-xs tabular-nums text-slate-600">
+                                            <td className="w-40 min-w-40 whitespace-nowrap px-5 py-2 text-xs tabular-nums text-slate-600">
                                                 {formatDateTime(parcel.createTime)}
                                             </td>
-                                            <td className="w-[130px] min-w-[130px] px-5 py-2">
+                                            <td className="w-32.5 min-w-32.5 px-5 py-2">
                                                 <p className="truncate font-medium text-slate-700">
                                                     {parcel.expressName || parcel.expressCode || '—'}
                                                 </p>
                                             </td>
-                                            <td className="w-[220px] min-w-[220px] px-5 py-2">
+                                            <td className="w-55 min-w-55 px-5 py-2">
                                                 {getTrackingNumber(parcel) ? (
                                                     <div className="flex items-center gap-1.5">
                                                         <a
                                                             href={`https://thaipost.maskflow.online/tracking/fle/${encodeURIComponent(getTrackingNumber(parcel))}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="w-[120px] shrink-0 truncate font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2 hover:text-[#183C43] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168579]"
+                                                            className="w-30 shrink-0 truncate font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2 hover:text-[#183C43] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168579]"
                                                         >
                                                             {getTrackingNumber(parcel)}
                                                         </a>
@@ -1201,25 +1324,25 @@ export default function ParcelsPage() {
                                                     </p>
                                                 ) : null}
                                             </td>
-                                            <td className="w-[140px] min-w-[140px] px-5 py-2">
+                                            <td className="w-35 min-w-35 px-5 py-2">
                                                 <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusStyle(parcel.pkgStatus)}`}>
                                                     {getStatusLabel(parcel.pkgStatus)}
                                                 </span>
                                             </td>
-                                            <td className="w-[180px] min-w-[180px] px-5 py-2">
-                                                <p className="truncate font-medium text-slate-800">{parcel.senderName || '—'}</p>
-                                                <p className="mt-1 whitespace-nowrap text-xs tabular-nums text-slate-500">{parcel.senderPhone || '—'}</p>
+                                            <td className="whitespace-nowrap px-5 py-2">
+                                                <p className="font-medium text-slate-800">{parcel.senderName || '—'}</p>
+                                                <p className="mt-1 text-xs tabular-nums text-slate-500">{parcel.senderPhone || '—'}</p>
                                             </td>
-                                            <td className="w-[180px] min-w-[180px] px-5 py-2">
-                                                <p className="truncate font-medium text-slate-800">{parcel.receiverName || '—'}</p>
-                                                <p className="mt-1 whitespace-nowrap text-xs tabular-nums text-slate-500">{parcel.receiverPhone || '—'}</p>
+                                            <td className="whitespace-nowrap px-5 py-2">
+                                                <p className="font-medium text-slate-800">{parcel.receiverName || '—'}</p>
+                                                <p className="mt-1 text-xs tabular-nums text-slate-500">{parcel.receiverPhone || '—'}</p>
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
-                        <div className="w-[188px] shrink-0 border-l border-[#DCE9E7]">
+                        <div className="w-47 shrink-0 border-l border-[#DCE9E7] shadow">
                             <table className="w-full table-fixed text-left text-sm">
                                 <thead className="h-12 bg-[#F4F8F7] text-xs font-semibold text-slate-500">
                                     <tr ref={actionHeaderRowRef}>
@@ -1238,6 +1361,9 @@ export default function ParcelsPage() {
                                             <td className="px-3 py-2 align-middle">
                                                 <ParcelActions
                                                     parcel={parcel}
+                                                    printingType={printingAction?.parcelId === parcel.id ? printingAction.type : null}
+                                                    onPrintLabel={() => void printSingleLabel(parcel)}
+                                                    onPrintReceipt={() => void printSingleReceipt(parcel)}
                                                     onDetails={() => setSelectedParcel(parcel)}
                                                     onCancel={() => openCancelDialog(parcel)}
                                                 />
@@ -1287,7 +1413,7 @@ export default function ParcelsPage() {
                                                     href={`https://thaipost.maskflow.online/tracking/fle/${encodeURIComponent(getTrackingNumber(parcel))}`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="w-[120px] shrink-0 truncate font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2"
+                                                    className="w-30 shrink-0 truncate font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2"
                                                 >
                                                     {getTrackingNumber(parcel)}
                                                 </a>
@@ -1321,39 +1447,15 @@ export default function ParcelsPage() {
                                         {parcel.pkgDesc}
                                     </p>
                                 ) : null}
-                                <div className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3">
-                                    <ActionIcon
-                                        label="พิมพ์ใบปะหน้า"
-                                        href={getParcelFileUrl(parcel.pkgPath)}
-                                        disabled={!getParcelFileUrl(parcel.pkgPath)}
-                                    >
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
-                                            <path strokeLinecap="round" d="M17 11h.01" />
-                                        </svg>
-                                    </ActionIcon>
-                                    <ActionIcon
-                                        label="พิมพ์ใบเสร็จ"
-                                        href={getParcelFileUrl(parcel.receiptPath)}
-                                        disabled={!getParcelFileUrl(parcel.receiptPath)}
-                                    >
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />
-                                        </svg>
-                                    </ActionIcon>
-                                    <ActionIcon label="รายละเอียดออเดอร์" onClick={() => setSelectedParcel(parcel)}>
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
-                                            <circle cx="12" cy="12" r="9" />
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 11v5m0-8h.01" />
-                                        </svg>
-                                    </ActionIcon>
-                                    {parcel.pkgStatus === 12 && parcel.canCancel ? (
-                                        <ActionIcon label="เรียกคืนพัสดุ" onClick={() => openCancelDialog(parcel)}>
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 14 4 9l5-5M4 9h9a7 7 0 1 1-6.3 10" />
-                                            </svg>
-                                        </ActionIcon>
-                                    ) : null}
+                                <div className="mt-3 border-t border-slate-100 pt-3">
+                                    <ParcelActions
+                                        parcel={parcel}
+                                        printingType={printingAction?.parcelId === parcel.id ? printingAction.type : null}
+                                        onPrintLabel={() => void printSingleLabel(parcel)}
+                                        onPrintReceipt={() => void printSingleReceipt(parcel)}
+                                        onDetails={() => setSelectedParcel(parcel)}
+                                        onCancel={() => openCancelDialog(parcel)}
+                                    />
                                 </div>
                             </article>
                         ))}
@@ -1509,11 +1611,10 @@ export default function ParcelsPage() {
                                     {PACKAGE_CANCEL_REASONS.map((reason) => (
                                         <label
                                             key={reason}
-                                            className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${
-                                                cancelReason === reason
+                                            className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${cancelReason === reason
                                                     ? 'border-[#168579] bg-[#F0F8F6] text-[#183C43]'
                                                     : 'border-slate-200 text-slate-700 hover:border-[#9BCBC3]'
-                                            }`}
+                                                }`}
                                         >
                                             <input
                                                 type="radio"
@@ -1692,7 +1793,7 @@ function Detail({ label, value }: { label: string; value: string | number | null
     return (
         <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(0,1.1fr)] items-start gap-3 border-b border-slate-100 py-1.5 last:border-0">
             <p className="text-xs leading-5 text-slate-500">{label}</p>
-            <p className="break-words text-sm leading-5 text-slate-800">{value}</p>
+            <p className="wrap-break-word text-sm leading-5 text-slate-800">{value}</p>
         </div>
     )
 }

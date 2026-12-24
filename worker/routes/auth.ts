@@ -1,22 +1,12 @@
-import { Hono, type Context } from 'hono'
-import session from '../../lib/session'
-import { safeEqual, sign } from '../lib/token'
+import { Hono } from 'hono'
+import {
+    clearSessionCookie,
+    loginToMysave,
+    setPersistentSessionCookie,
+} from '../lib/mysaveAuth'
+import { safeEqual } from '../lib/token'
 import { authenticateSession } from '../lib/withAuth'
-import { deleteCookie, setCookie } from 'hono/cookie'
-import type { Payload as LoginPayload, Result as LoginResult } from '../types/mysave/login'
 import { type Environment } from '../types/bindings'
-
-function getCookieOptions(ctx: Context<Environment>) {
-    const isHttps =
-        ctx.req.header('x-forwarded-proto')?.split(',')[0]?.trim() === 'https' ||
-        new URL(ctx.req.url).protocol === 'https:'
-    return {
-        httpOnly: true,
-        secure: isHttps,
-        sameSite: 'Lax',
-        path: '/',
-    } as const
-}
 
 const auth = new Hono<Environment>()
 
@@ -54,31 +44,11 @@ auth.post('/login', async (ctx) => {
     if (!userOk || !passOk) {
         return ctx.json({ code: 401, msg: 'Wrong username or password.', data: false }, 401)
     }
-    const sess = new session.init()
-    const result = await sess.fetch<LoginPayload, LoginResult>(
-        'POST',
-        'https://api.mysave.co/express_v2/agent/login',
-        {
-            mobile: MYSAVE_ACCESS_PHONE,
-            email: '',
-            password: MYSAVE_ACCESS_PHONE.slice(-6),
-            agentType: 0,
-        },
-    )
-    if (result.code !== 200 || !result.data?.token) {
+    const loginResult = await loginToMysave(MYSAVE_ACCESS_PHONE)
+    if (!loginResult.ok) {
         return ctx.json({ code: 500, msg: 'Failed to login mysave.', data: false }, 500)
     }
-    const agentId = result.data.loginUser?.agentId
-    const token = await sign(
-        {
-            username,
-            created_at: Date.now().toString(),
-            token: result.data.token,
-            ...(agentId ? { agentId } : {}),
-        },
-        SESSION_SECRET,
-    )
-    setCookie(ctx, SESSION_NAME, token, getCookieOptions(ctx))
+    await setPersistentSessionCookie(ctx, username, loginResult.token, loginResult.agentId)
     return ctx.json({ code: 200, msg: 'Login success.', data: true })
 })
 
@@ -87,7 +57,7 @@ auth.post('/logout', (ctx) => {
     if (!SESSION_NAME) {
         return ctx.json({ code: 500, msg: 'Server not configured.', data: false }, 500)
     }
-    deleteCookie(ctx, SESSION_NAME, getCookieOptions(ctx))
+    clearSessionCookie(ctx)
     return ctx.json({ code: 200, msg: 'Logged out.', data: true })
 })
 
