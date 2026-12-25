@@ -43,15 +43,15 @@ type ParcelRecord = ParcelPage['records'][number]
 
 const PAGE_SIZES = [10, 30, 50, 80, 100]
 const STATUS_OPTIONS = [
-    { value: '0', label: 'รอจัดสรร' },
-    { value: '1', label: 'เข้ารับแล้ว' },
-    { value: '2', label: 'ระหว่างขนส่ง' },
-    { value: '5', label: 'จัดส่งสำเร็จ' },
-    { value: '7', label: 'ตีกลับแล้ว' },
-    { value: '8', label: 'จัดส่งไม่สำเร็จ' },
-    { value: '9', label: 'เรียกคืนแล้ว' },
     { value: '11', label: 'รอพิมพ์' },
-    { value: '12', label: 'รับพัสดุแล้ว' },
+    { value: '12', label: 'สาขารับพัสดุแล้ว' },
+    { value: '0', label: 'รอจัดสรร (เรียกเข้ารับแล้ว)' },
+    { value: '1', label: 'ขนส่งเข้ารับแล้ว' },
+    { value: '2', label: 'ระหว่างขนส่ง' },
+    { value: '5', label: 'เซ็นรับแล้ว' },
+    { value: '7', label: 'ตีกลับแล้ว' },
+    { value: '8', label: 'ปิดงานผิดปกติ' },
+    { value: '9', label: 'เรียกคืนแล้ว' },
 ]
 
 function getBangkokDateInput(date: Date): string {
@@ -162,12 +162,20 @@ function getStatusLabel(status: number): string {
         ?? `สถานะ ${status}`
 }
 
+const STATUS_STYLES: Record<number, string> = {
+    11: 'bg-slate-100 text-slate-700', // รอพิมพ์
+    12: 'bg-teal-50 text-teal-700', // สาขารับพัสดุแล้ว
+    0: 'bg-amber-50 text-amber-800', // รอจัดสรร (เรียกเข้ารับแล้ว)
+    1: 'bg-indigo-50 text-indigo-700', // ขนส่งเข้ารับแล้ว
+    2: 'bg-sky-50 text-sky-700', // ระหว่างขนส่ง
+    5: 'bg-emerald-50 text-emerald-700', // เซ็นรับแล้ว
+    7: 'bg-orange-50 text-orange-700', // ตีกลับแล้ว
+    8: 'bg-rose-50 text-rose-700', // ปิดงานผิดปกติ
+    9: 'bg-purple-50 text-purple-700', // เรียกคืนแล้ว
+}
+
 function getStatusStyle(status: number): string {
-    if (status === 5) return 'bg-emerald-50 text-emerald-700'
-    if ([1, 2].includes(status)) return 'bg-sky-50 text-sky-700'
-    if ([7, 8, 9].includes(status)) return 'bg-rose-50 text-rose-700'
-    if ([0, 11, 12].includes(status)) return 'bg-amber-50 text-amber-800'
-    return 'bg-slate-100 text-slate-600'
+    return STATUS_STYLES[status] ?? 'bg-slate-100 text-slate-600'
 }
 
 function startOfMonth(date: string): string {
