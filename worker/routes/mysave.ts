@@ -44,6 +44,18 @@ import type {
     Payload as RechargeListPayload,
     Result as RechargeListResult,
 } from '../types/mysave/recharge-list'
+import type {
+    PickUpOrdersPayload,
+    PickUpOrdersResult,
+    PrintDropOffOrderPayload,
+    PrintDropOffOrderResult,
+    QueryDropOffListPayload,
+    QueryDropOffListResult,
+    QueryPrePickPkgListPayload,
+    QueryPrePickPkgListResult,
+    QueryUnPickPkgListPayload,
+    QueryUnPickPkgListResult,
+} from '../types/mysave/drop-off'
 
 const MYSAVE_BASE = 'https://api.mysave.co/express_v2'
 const VALID_EXPRESS_CODES = new Set(['', 'FLASH', 'KEX', 'THAIPOST'])
@@ -760,6 +772,223 @@ mysave.get('/recharge-check', async (ctx) => {
         `${MYSAVE_BASE}/agentBillRecharge/gbpay/queryPaymentResult`,
     )
     return forwardJsonResult(ctx, result, 'Failed to check payment result.')
+})
+
+mysave.post('/drop-off/unpick-list', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<QueryUnPickPkgListPayload>>()
+        .catch(() => null)
+
+    const pnos = Array.isArray(body?.pnos)
+        ? body.pnos
+              .filter((p): p is string => typeof p === 'string')
+              .map((p) => p.trim().toUpperCase())
+              .filter(Boolean)
+        : []
+
+    if (pnos.length === 0 || pnos.length > 500) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณาระบุเลขพัสดุอย่างน้อย 1 รายการ (สูงสุด 500 รายการ)', data: null },
+            400,
+        )
+    }
+
+    const payload: QueryUnPickPkgListPayload = {
+        pnos,
+        isPrint: Boolean(body?.isPrint ?? false),
+        dropOffPlatform: typeof body?.dropOffPlatform === 'string' && body.dropOffPlatform
+            ? body.dropOffPlatform
+            : 'FLASH',
+        rebateMobile: typeof body?.rebateMobile === 'string' ? body.rebateMobile : '',
+        pageIndex: typeof body?.pageIndex === 'number' && Number.isInteger(body.pageIndex) && body.pageIndex >= 1
+            ? body.pageIndex
+            : 1,
+        pageSize: typeof body?.pageSize === 'number' && Number.isInteger(body.pageSize) && body.pageSize >= 1 && body.pageSize <= 500
+            ? body.pageSize
+            : 500,
+    }
+
+    const result = await fetchMysave<QueryUnPickPkgListPayload, QueryUnPickPkgListResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/dropOff/flash/queryUnPickPkgList`,
+        payload,
+        { signal: AbortSignal.timeout(20_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถตรวจสอบเลขพัสดุ Drop-Off ได้')
+})
+
+mysave.post('/drop-off/pre-pick-list', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<QueryPrePickPkgListPayload>>()
+        .catch(() => ({} as Partial<QueryPrePickPkgListPayload>))
+
+    const payload: QueryPrePickPkgListPayload = {
+        pno: typeof body?.pno === 'string' ? body.pno.trim().toUpperCase() : '',
+        pageIndex: typeof body?.pageIndex === 'number' && Number.isInteger(body.pageIndex) && body.pageIndex >= 1
+            ? body.pageIndex
+            : 1,
+        pageSize: typeof body?.pageSize === 'number' && Number.isInteger(body.pageSize) && body.pageSize >= 1 && body.pageSize <= 500
+            ? body.pageSize
+            : 500,
+    }
+
+    const result = await fetchMysave<QueryPrePickPkgListPayload, QueryPrePickPkgListResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/dropOff/flash/queryPrePickPkgList`,
+        payload,
+        { signal: AbortSignal.timeout(20_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายการพัสดุที่รอยืนยันได้')
+})
+
+mysave.post('/drop-off/pickup', async (ctx) => {
+    const body = await ctx.req
+        .json<PickUpOrdersPayload>()
+        .catch(() => null)
+
+    if (!Array.isArray(body) || body.length === 0 || body.length > 500) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณาเลือกรายการพัสดุอย่างน้อย 1 รายการ', data: null },
+            400,
+        )
+    }
+
+    const payload: PickUpOrdersPayload = []
+    for (const item of body) {
+        if (
+            !item ||
+            typeof item.id !== 'string' ||
+            !item.id.trim() ||
+            typeof item.isPrePickUp !== 'boolean' ||
+            typeof item.pickUpWay !== 'number'
+        ) {
+            return ctx.json(
+                { code: 400, msg: 'ข้อมูลพัสดุสำหรับดำเนินการไม่ถูกต้อง', data: null },
+                400,
+            )
+        }
+        payload.push({
+            id: item.id.trim(),
+            weight: String(item.weight ?? '1.000'),
+            width: String(item.width ?? '1.00'),
+            length: String(item.length ?? '1.00'),
+            height: String(item.height ?? '1.00'),
+            photo: typeof item.photo === 'string' ? item.photo : '',
+            isPrePickUp: item.isPrePickUp,
+            pickUpWay: item.pickUpWay,
+        })
+    }
+
+    const result = await fetchMysave<PickUpOrdersPayload, PickUpOrdersResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/dropOff/flash/pickUpOrders`,
+        payload,
+        { signal: AbortSignal.timeout(25_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถดำเนินการรับพัสดุ Drop-Off ได้')
+})
+
+mysave.post('/drop-off/list', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<QueryDropOffListPayload>>()
+        .catch(() => null)
+
+    if (!body || typeof body.pkgStatus !== 'number' || !Number.isInteger(body.pkgStatus)) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณาระบุสถานะพัสดุ Drop-Off ให้ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const pageIndex = body.pageIndex ?? 1
+    const pageSize = body.pageSize ?? 10
+    const startTime = typeof body.startTime === 'string' ? body.startTime : ''
+    const endTime = typeof body.endTime === 'string' ? body.endTime : ''
+
+    if (
+        typeof pageIndex !== 'number' ||
+        !Number.isInteger(pageIndex) ||
+        pageIndex < 1 ||
+        typeof pageSize !== 'number' ||
+        !Number.isInteger(pageSize) ||
+        pageSize < 1 ||
+        pageSize > 100 ||
+        (startTime !== '' && !isValidDateTime(startTime)) ||
+        (endTime !== '' && !isValidDateTime(endTime)) ||
+        (startTime !== '' && endTime !== '' && startTime > endTime)
+    ) {
+        return ctx.json(
+            { code: 400, msg: 'ตัวกรองรายการพัสดุ Drop-Off ไม่ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const agentResult = await resolveAgentId(ctx)
+    if (!agentResult.ok) return agentResult.response
+
+    const pnos = Array.isArray(body.pnos)
+        ? body.pnos
+              .filter((p): p is string => typeof p === 'string')
+              .map((p) => p.trim().toUpperCase())
+              .filter(Boolean)
+        : []
+
+    const payload: QueryDropOffListPayload = {
+        agentId: agentResult.agentId,
+        dropOffPlatform: typeof body.dropOffPlatform === 'string' && body.dropOffPlatform
+            ? body.dropOffPlatform
+            : 'FLASH',
+        endTime,
+        expressCode: typeof body.expressCode === 'string' ? body.expressCode : '',
+        pkgStatus: body.pkgStatus,
+        pnos,
+        pageIndex,
+        pageSize,
+        srcName: typeof body.srcName === 'string' ? body.srcName.trim() : '',
+        dstName: typeof body.dstName === 'string' ? body.dstName.trim() : '',
+        startTime,
+    }
+
+    const result = await fetchMysave<QueryDropOffListPayload, QueryDropOffListResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/dropOff/queryDropOffList`,
+        payload,
+        { signal: AbortSignal.timeout(20_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายการพัสดุ Drop-Off ได้')
+})
+
+mysave.post('/drop-off/print', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<PrintDropOffOrderPayload>>()
+        .catch(() => null)
+
+    const pkgIds = Array.isArray(body?.pkgIds)
+        ? body.pkgIds
+              .filter((id): id is string => typeof id === 'string')
+              .map((id) => id.trim())
+              .filter(Boolean)
+        : []
+
+    if (pkgIds.length === 0 || pkgIds.length > 100) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณาเลือกรายการพัสดุสำหรับพิมพ์ใบปะหน้า (1-100 รายการ)', data: null },
+            400,
+        )
+    }
+
+    const result = await fetchMysave<PrintDropOffOrderPayload, PrintDropOffOrderResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/dropOff/printDropOffOrder`,
+        { pkgIds },
+        { signal: AbortSignal.timeout(20_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถสร้างไฟล์ใบปะหน้า Drop-Off ได้')
 })
 
 export default mysave

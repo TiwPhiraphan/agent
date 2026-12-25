@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'react'
 import session from '../../lib/session'
 import { useInfo } from '../hooks/useInfo'
 import type {
@@ -760,7 +760,7 @@ export default function ParcelsPage() {
         setDraftFilters((current) => ({ ...current, [key]: value }))
     }
 
-    function applyFilters(event: FormEvent<HTMLFormElement>) {
+    function applyFilters(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         const start = `${draftFilters.startDate} ${draftFilters.startTime}`
         const end = `${draftFilters.endDate} ${draftFilters.endTime}`
@@ -1020,7 +1020,7 @@ export default function ParcelsPage() {
         }
     }
 
-    function jumpToPage(event: FormEvent<HTMLFormElement>) {
+    function jumpToPage(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         const targetPage = Number(pageInput)
         if (!Number.isInteger(targetPage) || targetPage < 1 || targetPage > totalPages) {

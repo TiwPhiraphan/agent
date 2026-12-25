@@ -56,6 +56,7 @@
 │   ├── assets/
 │   │   └── mobile-login.svg   # Login page illustration
 │   ├── components/
+│   │   ├── QrScannerModal.tsx # Camera QR-only scanner modal (jsQR, TH-prefixed filter)
 │   │   └── TopUpModal.tsx     # PromptPay QR wallet top-up & recharge history modal
 │   ├── hooks/
 │   │   └── useInfo.ts         # React hook wrapping infoStore via useSyncExternalStore
@@ -65,7 +66,7 @@
 │   │   └── format.ts          # Currency/balance formatting helper (formatBalance)
 │   ├── pages/
 │   │   ├── CreateOrder.tsx    # /create-order (placeholder)
-│   │   ├── DropOff.tsx        # /drop-off (placeholder)
+│   │   ├── DropOff.tsx        # /drop-off — FLASH Drop-Off scanner, staging, pre-pickup, confirm, label print & history
 │   │   ├── Home.tsx           # / — Daily & monthly shipping dashboard
 │   │   ├── Login.tsx          # /login — Admin sign-in page
 │   │   ├── NotFound.tsx       # * — 404 page
@@ -89,6 +90,8 @@
         ├── bindings.ts        # Cloudflare Worker Environment (Bindings & Variables) types
         ├── shipping-report.ts # Shared types for /api/reports/shipping
         └── mysave/            # Request/response type definitions for Mysave API endpoints
+            ├── cashcounter-analysis.ts
+            ├── drop-off.ts
             ├── info.ts
             ├── login.ts
             ├── package-cancel.ts
@@ -204,10 +207,18 @@ Defined in `cloudflare.config.ts` and typed in `worker/types/bindings.ts`:
 - **Pickup History & Detail Modal**: Filterable (`expressCode`, optional start/end dates, page size) and paginated list (`POST /api/mysave/pickup-list`) across desktop table and mobile cards, plus a detail modal showing ticket info, courier staff contact, parcel tracking numbers (`expressPkgNumList`), and Excel export links (`excelUrl`).
 - **Files**: `src/pages/Pickup.tsx`, `worker/routes/mysave.ts`, `worker/types/mysave/pickup-analysis.ts`, `worker/types/mysave/pickup-list.ts`, `worker/types/mysave/pickup-notice.ts`
 
-### 5.6 Placeholder Pages & Prepared Upstream Types
+### 5.6 Drop-Off Management (`/drop-off`)
+- **Scanner & Staging Zone**: Auto-focused tracking number input with Enter/paste batch ingestion, `QrScannerModal` (`jsQR`, QR-only, `TH`-prefixed filter), removable staging chips, and **"ตรวจสอบทั้งหมด (n)"** (`POST /api/mysave/drop-off/unpick-list`).
+- **4 Sub-tabs**:
+  1. **พัสดุที่ต้องดำเนินการ**: Displays sender phone/name, platform (`clientName`), tracking number, weight/dimensions, single **Pre Pickup** and batch **Pre Pickup หลายรายการ** (`POST /api/mysave/drop-off/pickup`, `isPrePickUp: true, pickUpWay: 1`).
+  2. **พัสดุที่รอยืนยัน**: Fetches pre-picked items (`POST /api/mysave/drop-off/pre-pick-list`) with single and **ยืนยันพัสดุทั้งหมด** (`POST /api/mysave/drop-off/pickup`, `isPrePickUp: false, pickUpWay: 0`).
+  3. **พัสดุที่จุดบริการรับแล้ว** (`pkgStatus: 2`): Paginated table & mobile cards (`POST /api/mysave/drop-off/list`) with checkboxes, batch **พิมพ์ใบปะหน้าเป็นชุด** & single label print (`POST /api/mysave/drop-off/print`), and detail modal.
+  4. **พัสดุที่คูเรียร์รับแล้ว** (`pkgStatus: 4`): Filterable table (`pno`, `srcName`, `dstName`, date range, `pageSize`) ordered by tracking number, date, platform, sender phone, sender, receiver, product category, and icon-only detail action.
+- **Files**: `src/pages/DropOff.tsx`, `src/components/QrScannerModal.tsx`, `worker/routes/mysave.ts`, `worker/types/mysave/drop-off.ts`
+
+### 5.7 Placeholder Pages & Prepared Upstream Types
 These routes are registered in `src/router.tsx` and linked in `AppLayout.tsx`, currently rendering placeholder screens:
 - **Create Order (`/create-order`)**: `src/pages/CreateOrder.tsx` (placeholder)
-- **Drop-Off (`/drop-off`)**: `src/pages/DropOff.tsx` (placeholder)
 - **Unused / Prepared Mysave Type Definitions** (ready for future routes/features):
   - `worker/types/mysave/package-info.ts` (`GET .../agentBillPkg/getByPkgNum`)
 
@@ -231,6 +242,11 @@ All endpoints except `/api/auth/login`, `/api/auth/logout`, and `/api/auth/check
 | `POST` | `/api/mysave/pickup-list` | `worker/routes/mysave.ts` | `POST .../pickupInformation/queryPickupAnalysis` |
 | `POST` | `/api/mysave/pickup-notice` | `worker/routes/mysave.ts` | `POST .../express/noticeCourierV2` |
 | `POST` | `/api/mysave/recharge-list` | `worker/routes/mysave.ts` | `POST .../agentBillRecharge/rechargeList` |
+| `POST` | `/api/mysave/drop-off/unpick-list` | `worker/routes/mysave.ts` | `POST .../dropOff/flash/queryUnPickPkgList` |
+| `POST` | `/api/mysave/drop-off/pre-pick-list` | `worker/routes/mysave.ts` | `POST .../dropOff/flash/queryPrePickPkgList` |
+| `POST` | `/api/mysave/drop-off/pickup` | `worker/routes/mysave.ts` | `POST .../dropOff/flash/pickUpOrders` |
+| `POST` | `/api/mysave/drop-off/list` | `worker/routes/mysave.ts` | `POST .../dropOff/queryDropOffList` |
+| `POST` | `/api/mysave/drop-off/print` | `worker/routes/mysave.ts` | `POST .../dropOff/printDropOffOrder` |
 | `GET` | `/api/mysave/recharge-qr` | `worker/routes/mysave.ts` | `GET .../agentBillRecharge/recharge` (binary image) |
 | `GET` | `/api/mysave/recharge-check` | `worker/routes/mysave.ts` | `GET .../agentBillRecharge/gbpay/queryPaymentResult` |
 | `GET` | `/api/reports/shipping` | `worker/routes/reports.ts` | PostgreSQL `get_shipping_report('day' \| 'month', date)` via `HYPERDRIVE` with auto-fallback to `POSTGRES_URL` (TLS) |
