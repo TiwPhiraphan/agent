@@ -168,11 +168,9 @@ export default function AppLayout() {
 
             <aside
                 aria-label="เมนูหลัก"
-                className={`fixed select-none inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-[width,transform] duration-200 ease-out lg:static lg:h-full lg:min-h-0 lg:translate-x-0 ${
-                    sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
-                } ${
-                    sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-                }`}
+                className={`fixed select-none inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-[width,transform] duration-200 ease-out lg:static lg:h-full lg:min-h-0 lg:translate-x-0 ${sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'
+                    } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+                    }`}
             >
                 <div className={`flex h-16 items-center justify-between border-b border-slate-200 px-5 ${sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''}`}>
                     <div className="flex items-center gap-2.5">
@@ -209,12 +207,10 @@ export default function AppLayout() {
                             onClick={() => setSidebarOpen(false)}
                             title={sidebarCollapsed ? item.label : undefined}
                             className={({ isActive }) =>
-                                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-                                    sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
-                                } ${
-                                    isActive
-                                        ? 'bg-[#E5F3F0] font-semibold text-[#126E65]'
-                                        : 'text-slate-600 hover:bg-[#F0F6F5] hover:text-[#183C43]'
+                                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                                } ${isActive
+                                    ? 'bg-[#E5F3F0] font-semibold text-[#126E65]'
+                                    : 'text-slate-600 hover:bg-[#F0F6F5] hover:text-[#183C43]'
                                 }`
                             }
                         >
@@ -240,9 +236,8 @@ export default function AppLayout() {
                         onClick={handleLogout}
                         disabled={loggingOut}
                         title={sidebarCollapsed ? 'ออกจากระบบ' : undefined}
-                        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 ${
-                            sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
-                        }`}
+                        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                            }`}
                     >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4 shrink-0">
                             <path
@@ -297,15 +292,8 @@ export default function AppLayout() {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-                        <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-surface-app px-3 py-1.5 sm:flex">
-                            <span className="text-xs font-medium text-slate-500">รหัสร้านค้า</span>
-                            <span className="text-xs font-bold tabular-nums text-slate-900">
-                                {info?.agentCode || '-'}
-                            </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-surface-app px-2.5 py-1.5 sm:hidden">
-                            <span className="text-[11px] font-bold tabular-nums text-slate-800">
+                        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-surface-app px-3 py-1.5">
+                            <span className="text-sm font-bold tabular-nums text-slate-900">
                                 {info?.agentCode || '-'}
                             </span>
                         </div>
@@ -330,7 +318,7 @@ export default function AppLayout() {
                                 />
                             </svg>
                             <div className="flex items-baseline gap-1.5">
-                                <span className="text-xs font-bold tabular-nums text-brand-700 sm:text-sm">
+                                <span className="text-sm font-bold tabular-nums text-brand-700 sm:text-sm">
                                     ฿{formatBalance(info?.balance)}
                                 </span>
                             </div>
