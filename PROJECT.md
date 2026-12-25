@@ -31,7 +31,7 @@
 ```text
 .
 ├── cloudflare.config.ts       # Cloudflare Worker config, SPA asset routing (/api/* -> Worker), bindings & secrets
-├── index.html                 # HTML entry (th-TH, Noto Sans Thai & Plus Jakarta Sans fonts)
+├── index.html                 # HTML entry (th-TH, PWA/OG/Twitter metadata, webmanifest, Noto Sans Thai & Plus Jakarta Sans fonts)
 ├── package.json               # Dependencies & scripts
 ├── PROJECT.md                 # Living project architecture & feature index (this file)
 ├── README.md                  # Shipping report & Hyperdrive/POSTGRES_URL setup notes
@@ -43,7 +43,7 @@
 ├── .oxlintrc.json             # Oxlint configuration
 ├── lib/
 │   └── session.ts             # Shared HTTP client wrapper (session.init) for browser & Worker
-├── public/                    # Static icons (favicon.ico, apple-touch-icon.png, android-chrome-*.png)
+├── public/                    # Static assets (favicon.ico, apple-touch-icon.png, android-chrome-*.png, banner.webp, site.webmanifest, robots.txt)
 ├── sql/
 │   ├── schema.d1.sql          # Cloudflare D1 schema (users, mysave_tokens)
 │   └── schema.postgres.sql    # Supabase PostgreSQL schema, RPC (get_shipping_report), Realtime & RLS

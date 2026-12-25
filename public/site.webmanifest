@@ -1,0 +1,27 @@
+{
+  "name": "Mysave Express Agent Portal",
+  "short_name": "Mysave Agent",
+  "description": "ระบบจัดการร้านพัสดุ Mysave Express สำหรับตัวแทน",
+  "lang": "th-TH",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#4353ff",
+  "background_color": "#f4f6fb",
+  "icons": [
+    {
+      "src": "/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
