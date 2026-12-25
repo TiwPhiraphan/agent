@@ -10,6 +10,12 @@ import type {
     Result as CashcounterAnalysisResult,
 } from '../../worker/types/mysave/cashcounter-analysis'
 
+const order = new Map([
+    ["THAIPOST", 0],
+    ["FLASH", 1],
+    ["KEX", 2],
+])
+
 function formatNumber(value: number): string {
     return value.toLocaleString('th-TH')
 }
@@ -59,11 +65,10 @@ function ReportSkeleton() {
                     return (
                         <article
                             key={dark ? 'today' : 'month'}
-                            className={`rounded-3xl border p-6 sm:p-7 ${
-                                dark
-                                    ? 'border-transparent bg-[#183C43]'
-                                    : 'border-[#DCE9E7] bg-white'
-                            }`}
+                            className={`rounded-3xl border p-6 sm:p-7 ${dark
+                                ? 'border-transparent bg-[#183C43]'
+                                : 'border-[#DCE9E7] bg-white'
+                                }`}
                         >
                             <div className="flex items-start justify-between gap-4">
                                 <div className="space-y-2">
@@ -73,9 +78,8 @@ function ReportSkeleton() {
                                 <span className={`block h-7 w-32 rounded-full motion-safe:animate-pulse motion-reduce:animate-none ${skeleton}`} />
                             </div>
                             <span className={`mt-6 block h-18 w-40 rounded motion-safe:animate-pulse motion-reduce:animate-none ${skeleton}`} />
-                            <div className={`mt-6 grid grid-cols-2 gap-4 border-t pt-4 ${
-                                dark ? 'border-white/15' : 'border-slate-100'
-                            }`}>
+                            <div className={`mt-6 grid grid-cols-2 gap-4 border-t pt-4 ${dark ? 'border-white/15' : 'border-slate-100'
+                                }`}>
                                 {[0, 1].map((item) => (
                                     <div key={item} className="space-y-2">
                                         <span className={`block h-3 w-20 rounded motion-safe:animate-pulse motion-reduce:animate-none ${skeleton}`} />
@@ -265,10 +269,8 @@ export default function HomePage() {
         ...(mysaveData?.pkgAnalysisVO.map((point) => point.totalPkg) ?? [0]),
         1,
     )
-    const activeColumnar = (mysaveData?.columnarVO ?? []).filter((item) => item.totalPkgNum > 0)
-    const monthMaxParcels = Math.max(
-        ...(report?.month.series.map((point) => point.parcels) ?? [0]),
-        1,
+    const mysaveTodayByCarrier = new Map(
+        (mysaveData?.columnarVO ?? []).map((item) => [item.expressCode, item.totalPkgNum]),
     )
     const dailyCarrierTotals = new Map(
         report?.today.carrierSummary.map(({ carrier, quantity }) => [carrier, quantity]) ?? [],
@@ -349,13 +351,29 @@ export default function HomePage() {
                                 comparisonTitle: 'เทียบกับวันก่อน',
                                 period: 'day' as const,
                                 dark: true,
+                                heroValue: mysaveData
+                                    ? formatNumber(mysaveData.todayTotalPkg)
+                                    : mysaveLoading
+                                        ? '...'
+                                        : '-',
+                                unbilledCount: mysaveData
+                                    ? Math.max(0, mysaveData.todayTotalPkg - report.today.summary.parcels)
+                                    : null,
                             },
                             {
                                 report: report.month,
                                 title: 'เดือนนี้',
-                                comparisonTitle: 'เทียบช่วงเดียวกันของเดือนก่อน',
+                                comparisonTitle: 'เทียบเดือนก่อน',
                                 period: 'month' as const,
                                 dark: false,
+                                heroValue: mysaveData
+                                    ? formatNumber(mysaveData.monthTotalPkg)
+                                    : mysaveLoading
+                                        ? '...'
+                                        : '-',
+                                unbilledCount: mysaveData
+                                    ? Math.max(0, mysaveData.monthTotalPkg - report.month.summary.parcels)
+                                    : null,
                             },
                         ].map((item) => {
                             const change = item.report.comparison.parcelsPercent
@@ -363,19 +381,17 @@ export default function HomePage() {
                                 <article
                                     key={item.period}
                                     aria-labelledby={`report-${item.period}-heading`}
-                                    className={`rounded-3xl p-6 sm:p-7 ${
-                                        item.dark
-                                            ? 'bg-[#183C43] text-white'
-                                            : 'border border-[#DCE9E7] bg-white text-[#183C43]'
-                                    }`}
+                                    className={`rounded-3xl p-6 sm:p-7 ${item.dark
+                                        ? 'bg-[#183C43] text-white'
+                                        : 'border border-[#DCE9E7] bg-white text-[#183C43]'
+                                        }`}
                                 >
                                     <div className="flex items-start justify-between gap-4">
                                         <div>
                                             <h3
                                                 id={`report-${item.period}-heading`}
-                                                className={`text-lg font-bold ${
-                                                    item.dark ? 'text-[#9EDBD1]' : 'text-[#168579]'
-                                                }`}
+                                                className={`text-lg font-bold ${item.dark ? 'text-[#9EDBD1]' : 'text-[#168579]'
+                                                    }`}
                                             >
                                                 {item.title}
                                             </h3>
@@ -383,25 +399,47 @@ export default function HomePage() {
                                                 {formatReportDate(item.report.startDate, item.period)}
                                             </p>
                                         </div>
-                                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${
-                                            item.dark
-                                                ? 'bg-white/10 text-white/75'
-                                                : 'bg-[#F0F6F5] text-[#52716D]'
+                                        <span className={`rounded-full px-3 py-1 text-xs font-medium ${item.dark
+                                            ? 'bg-white/10 text-white/75'
+                                            : 'bg-[#F0F6F5] text-[#52716D]'
+                                            }`}>
+                                            Mysave Express
+                                        </span>
+                                    </div>
+                                    <div className="mt-6 flex flex-wrap items-baseline justify-between gap-3">
+                                        <div className="flex items-baseline gap-3">
+                                            <span className="text-6xl font-bold leading-none tracking-tight tabular-nums sm:text-7xl">
+                                                {item.heroValue}
+                                            </span>
+                                            <span className={`text-lg font-medium ${item.dark ? 'text-white/70' : 'text-slate-500'}`}>
+                                                ชิ้น
+                                            </span>
+                                        </div>
+                                        {item.unbilledCount !== null ? (
+                                            <span
+                                                className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${item.unbilledCount > 0
+                                                    ? item.dark
+                                                        ? 'bg-amber-400/20 text-amber-200'
+                                                        : 'bg-amber-50 text-amber-700'
+                                                    : item.dark
+                                                        ? 'bg-white/10 text-white/70'
+                                                        : 'bg-slate-100 text-slate-500'
+                                                    }`}
+                                            >
+                                                ยังไม่ออกบิล {formatNumber(item.unbilledCount)} ชิ้น
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                    <div className={`mt-6 grid grid-cols-3 gap-3 border-t pt-4 ${item.dark ? 'border-white/15' : 'border-slate-100'
                                         }`}>
-                                            สะสมถึงเวลาปัจจุบัน
-                                        </span>
-                                    </div>
-                                    <div className="mt-6 flex items-baseline gap-3">
-                                        <span className="text-6xl font-bold leading-none tracking-tight tabular-nums sm:text-7xl">
-                                            {formatNumber(item.report.summary.parcels)}
-                                        </span>
-                                        <span className={`text-lg font-medium ${item.dark ? 'text-white/70' : 'text-slate-500'}`}>
-                                            ชิ้น
-                                        </span>
-                                    </div>
-                                    <div className={`mt-6 grid grid-cols-2 gap-4 border-t pt-4 ${
-                                        item.dark ? 'border-white/15' : 'border-slate-100'
-                                    }`}>
+                                        <div>
+                                            <p className={`text-xs ${item.dark ? 'text-white/60' : 'text-slate-500'}`}>
+                                                พัสดุจากบิล
+                                            </p>
+                                            <p className="mt-1 font-bold tabular-nums">
+                                                {formatNumber(item.report.summary.parcels)}
+                                            </p>
+                                        </div>
                                         <div>
                                             <p className={`text-xs ${item.dark ? 'text-white/60' : 'text-slate-500'}`}>
                                                 ยอดขายจากบิล
@@ -420,20 +458,19 @@ export default function HomePage() {
                                         </div>
                                     </div>
                                     <p className={`mt-4 text-xs ${item.dark ? 'text-white/65' : 'text-slate-500'}`}>
-                                        {item.comparisonTitle}:{' '}
+                                        {item.comparisonTitle} ({formatNumber(item.report.previous.parcels)} ชิ้น):{' '}
                                         {change === null ? (
                                             <span>ยังไม่มีข้อมูลช่วงก่อนหน้า</span>
                                         ) : (
                                             <span
-                                                className={`font-semibold ${
-                                                    item.dark
-                                                        ? change >= 0
-                                                            ? 'text-[#9EDBD1]'
-                                                            : 'text-[#FFC6A7]'
-                                                        : change >= 0
-                                                          ? 'text-[#168579]'
-                                                          : 'text-rose-700'
-                                                }`}
+                                                className={`font-semibold ${item.dark
+                                                    ? change >= 0
+                                                        ? 'text-[#9EDBD1]'
+                                                        : 'text-[#FFC6A7]'
+                                                    : change >= 0
+                                                        ? 'text-[#168579]'
+                                                        : 'text-rose-700'
+                                                    }`}
                                             >
                                                 {change >= 0 ? '+' : ''}
                                                 {change.toLocaleString('th-TH')}%
@@ -449,28 +486,36 @@ export default function HomePage() {
                         <div className="grid gap-5 lg:grid-cols-2">
                             <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
                                 <h3 className="font-bold text-[#183C43]">จำนวนพัสดุแยกตามขนส่ง</h3>
-                                <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-3 border-b border-slate-100 pb-2 text-xs font-medium text-slate-500">
+                                <div className="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-slate-100 pb-2 text-xs font-medium text-slate-500">
                                     <span>บริษัทขนส่ง</span>
-                                    <span>วันนี้</span>
-                                    <span>เดือนนี้</span>
+                                    <span className="text-right">วันนี้</span>
+                                    <span className="text-right">Mysave</span>
+                                    <span className="text-right">เดือนนี้</span>
                                 </div>
                                 <ul className="divide-y divide-slate-100">
-                                    {report.month.carrierSummary.map((carrier) => (
-                                        <li
-                                            key={carrier.carrier}
-                                            className="grid grid-cols-[1fr_auto_auto] gap-x-3 py-2.5 text-sm"
-                                        >
-                                            <span className="font-semibold text-slate-700">
-                                                {carrier.carrier}
-                                            </span>
-                                            <span className="min-w-12 text-right font-medium tabular-nums text-slate-700">
-                                                {formatNumber(dailyCarrierTotals.get(carrier.carrier) ?? 0)}
-                                            </span>
-                                            <span className="min-w-12 text-right font-semibold tabular-nums text-[#168579]">
-                                                {formatNumber(carrier.quantity)}
-                                            </span>
-                                        </li>
-                                    ))}
+                                    {report.month.carrierSummary.sort((a, b) => (order.get(a.carrier) ?? Infinity) - (order.get(b.carrier) ?? Infinity)).map((carrier) => {
+                                        const mysaveKey = carrier.carrier === 'KEX' ? 'KERRY' : carrier.carrier
+                                        const mysaveQty = mysaveTodayByCarrier.get(mysaveKey) ?? 0
+                                        return (
+                                            <li
+                                                key={carrier.carrier}
+                                                className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 py-2.5 text-sm"
+                                            >
+                                                <span className="font-semibold text-slate-700">
+                                                    {carrier.carrier}
+                                                </span>
+                                                <span className="min-w-12 text-right font-medium tabular-nums text-slate-700">
+                                                    {formatNumber(dailyCarrierTotals.get(carrier.carrier) ?? 0)}
+                                                </span>
+                                                <span className="min-w-12 text-right font-medium tabular-nums text-[#126E65]">
+                                                    {mysaveData ? formatNumber(mysaveQty) : '-'}
+                                                </span>
+                                                <span className="min-w-12 text-right font-semibold tabular-nums text-[#168579]">
+                                                    {formatNumber(carrier.quantity)}
+                                                </span>
+                                            </li>
+                                        )
+                                    })}
                                 </ul>
                             </section>
                             <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
@@ -502,202 +547,59 @@ export default function HomePage() {
                         <section className="min-w-0 rounded-2xl border border-[#DCE9E7] bg-white p-5 sm:p-6">
                             <div className="flex flex-wrap items-end justify-between gap-2">
                                 <div>
-                                    <h3 className="text-lg font-bold text-[#183C43]">กราฟพัสดุเดือนนี้</h3>
+                                    <h3 className="text-lg font-bold text-[#183C43]">กราฟพัสดุเดือนนี้ (Mysave)</h3>
                                     <p className="mt-1 text-sm text-slate-500">
                                         จำนวนพัสดุแยกตามวัน
                                     </p>
                                 </div>
                                 <span className="text-xs font-medium text-slate-500">
-                                    รวม {formatNumber(report.month.summary.parcels)} ชิ้น
+                                    {mysaveData
+                                        ? `รวม ${formatNumber(mysaveData.monthTotalPkg)} ชิ้น`
+                                        : mysaveLoading
+                                            ? 'กำลังโหลด...'
+                                            : '-'}
                                 </span>
                             </div>
-                            <div className="mt-7 overflow-x-auto pb-1">
-                                <div className="flex h-44 min-w-155 items-end gap-1 border-b border-slate-200">
-                                    {report.month.series.map((point, index) => {
-                                        const showLabel =
-                                            index === 0
-                                            || index % 5 === 0
-                                            || index === report.month.series.length - 1
-                                        const height = point.parcels
-                                            ? Math.max((point.parcels / monthMaxParcels) * 100, 5)
-                                            : 2
-
-                                        return (
-                                            <div
-                                                key={point.label}
-                                                title={`วันที่ ${point.label} · ${formatNumber(point.parcels)} ชิ้น`}
-                                                className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
-                                            >
+                            {mysaveError ? (
+                                <p role="alert" className="mt-4 text-sm text-rose-700">
+                                    {mysaveError}
+                                </p>
+                            ) : mysaveLoading && !mysaveData ? (
+                                <div className="mt-7 h-44 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                            ) : mysaveData?.pkgAnalysisVO.length ? (
+                                <div className={`mt-7 overflow-x-auto pb-1 transition-opacity ${mysaveLoading ? 'pointer-events-none opacity-60' : ''}`}>
+                                    <div className="flex h-44 min-w-155 items-end gap-1 border-b border-slate-200">
+                                        {mysaveData.pkgAnalysisVO.map((point) => {
+                                            const height = point.totalPkg
+                                                ? Math.max((point.totalPkg / mysaveMaxParcels) * 100, 5)
+                                                : 2
+                                            return (
                                                 <div
-                                                    className={`w-full max-w-5 rounded-t-sm transition-colors group-hover:bg-[#168579] ${
-                                                        point.parcels ? 'bg-[#44A99C]' : 'bg-[#E7EFEE]'
-                                                    }`}
-                                                    style={{ height: `${height}%` }}
-                                                    aria-hidden="true"
-                                                />
-                                                <span className="h-4 text-[10px] tabular-nums text-slate-400">
-                                                    {showLabel ? point.label : ''}
-                                                </span>
-                                            </div>
-                                        )
-                                    })}
+                                                    key={point.renateTime}
+                                                    title={`วันที่ ${point.renateTime} · ${formatNumber(point.totalPkg)} ชิ้น · Rebate ${formatCurrencyDecimal(point.rebateFee)}`}
+                                                    className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                                                >
+                                                    <div
+                                                        className={`w-full max-w-5 rounded-t-sm transition-colors group-hover:bg-[#168579] ${point.totalPkg ? 'bg-[#44A99C]' : 'bg-[#E7EFEE]'
+                                                            }`}
+                                                        style={{ height: `${height}%` }}
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span className="h-4 text-[10px] tabular-nums text-slate-400">
+                                                        {point.renateTime}
+                                                    </span>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
                                 </div>
-                            </div>
-                            {report.month.summary.parcels === 0 ? (
-                                <p className="mt-4 text-sm text-slate-500">ยังไม่มีพัสดุในเดือนนี้</p>
-                            ) : null}
+                            ) : (
+                                <p className="mt-4 text-sm text-slate-500">ยังไม่มีข้อมูลพัสดุรายวันในเดือนนี้</p>
+                            )}
                         </section>
                     </div>
                 </div>
             ) : null}
-
-            <section aria-labelledby="mysave-analysis-heading" className="space-y-4">
-                <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#168579]">
-                        Mysave Express
-                    </p>
-                    <h3 id="mysave-analysis-heading" className="text-lg font-bold text-[#183C43]">
-                        ข้อมูลวิเคราะห์จากระบบ Mysave
-                    </h3>
-                    <p className="mt-0.5 text-sm text-slate-500">
-                        ยอดพัสดุและค่าตอบแทน (Rebate) ที่บันทึกบนระบบหลัก Mysave (แยกจากข้อมูลบิลของร้าน)
-                    </p>
-                </div>
-
-                {mysaveError ? (
-                    <div
-                        role="alert"
-                        className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800"
-                    >
-                        {mysaveError}
-                    </div>
-                ) : null}
-
-                {mysaveLoading && !mysaveData ? (
-                    <div role="status" aria-label="กำลังโหลดข้อมูลวิเคราะห์จาก Mysave" className="space-y-4">
-                        <div className="grid gap-4 sm:grid-cols-3" aria-hidden="true">
-                            {[0, 1, 2].map((item) => (
-                                <div key={item} className="space-y-2 rounded-2xl border border-[#DCE9E7] bg-white p-5">
-                                    <span className="block h-4 w-28 rounded bg-slate-200/80 motion-safe:animate-pulse motion-reduce:animate-none" />
-                                    <span className="block h-9 w-24 rounded bg-slate-200/80 motion-safe:animate-pulse motion-reduce:animate-none" />
-                                    <span className="block h-3 w-36 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
-                                </div>
-                            ))}
-                        </div>
-                        <div className="grid gap-5 lg:grid-cols-3" aria-hidden="true">
-                            <div className="h-56 rounded-2xl border border-[#DCE9E7] bg-white p-5">
-                                <span className="block h-full w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
-                            </div>
-                            <div className="h-56 rounded-2xl border border-[#DCE9E7] bg-white p-5 lg:col-span-2">
-                                <span className="block h-full w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
-                            </div>
-                        </div>
-                    </div>
-                ) : mysaveData ? (
-                    <div className={`space-y-4 transition-opacity ${mysaveLoading ? 'pointer-events-none opacity-60' : ''}`}>
-                        <div className="grid gap-4 sm:grid-cols-3">
-                            <article className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
-                                <p className="text-xs font-medium text-slate-500">พัสดุวันนี้ (Mysave)</p>
-                                <p className="mt-2 text-3xl font-bold tabular-nums text-[#183C43]">
-                                    {formatNumber(mysaveData.todayTotalPkg)}{' '}
-                                    <span className="text-sm font-medium text-slate-500">ชิ้น</span>
-                                </p>
-                                <p className="mt-1.5 text-xs text-slate-500">
-                                    ปกติ {formatNumber(mysaveData.todayTotalStatusNum)} · อื่นๆ{' '}
-                                    {formatNumber(mysaveData.todayTotalOtherStatusNum)}
-                                </p>
-                            </article>
-                            <article className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
-                                <p className="text-xs font-medium text-slate-500">พัสดุเดือนนี้ (Mysave)</p>
-                                <p className="mt-2 text-3xl font-bold tabular-nums text-[#183C43]">
-                                    {formatNumber(mysaveData.monthTotalPkg)}{' '}
-                                    <span className="text-sm font-medium text-slate-500">ชิ้น</span>
-                                </p>
-                                <p className="mt-1.5 text-xs text-slate-500">
-                                    ข้อมูลสะสม {formatNumber(mysaveData.pkgAnalysisVO.length)} วันที่มีรายการ
-                                </p>
-                            </article>
-                            <article className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
-                                <p className="text-xs font-medium text-slate-500">Rebate เดือนนี้</p>
-                                <p className="mt-2 text-3xl font-bold tabular-nums text-[#168579]">
-                                    {formatCurrencyDecimal(mysaveData.monthRebateFee)}
-                                </p>
-                                <p className="mt-1.5 text-xs text-slate-500">
-                                    รายได้หน้าร้านบนระบบ {formatCurrencyDecimal(mysaveData.monthShopIncome)}
-                                </p>
-                            </article>
-                        </div>
-
-                        <div className="grid gap-5 lg:grid-cols-3">
-                            <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
-                                <h4 className="font-bold text-[#183C43]">ขนส่งวันนี้ (Mysave)</h4>
-                                {activeColumnar.length ? (
-                                    <ul className="mt-3 divide-y divide-slate-100">
-                                        {activeColumnar.map((carrier) => (
-                                            <li
-                                                key={carrier.expressCode}
-                                                className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                                            >
-                                                <span className="font-semibold text-slate-700">
-                                                    {carrier.expressName || carrier.expressCode}
-                                                </span>
-                                                <span className="font-bold tabular-nums text-[#168579]">
-                                                    {formatNumber(carrier.totalPkgNum)} ชิ้น
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p className="mt-3 text-sm text-slate-500">ยังไม่มีรายการพัสดุวันนี้บน Mysave</p>
-                                )}
-                            </section>
-
-                            <section className="min-w-0 rounded-2xl border border-[#DCE9E7] bg-white p-5 lg:col-span-2">
-                                <div className="flex flex-wrap items-end justify-between gap-2">
-                                    <div>
-                                        <h4 className="font-bold text-[#183C43]">กราฟพัสดุรายวัน (Mysave)</h4>
-                                        <p className="mt-0.5 text-xs text-slate-500">
-                                            ชี้ที่แท่งเพื่อดูจำนวนพัสดุและ Rebate รายวัน
-                                        </p>
-                                    </div>
-                                    <span className="text-xs font-medium text-slate-500">
-                                        รวม {formatNumber(mysaveData.monthTotalPkg)} ชิ้น
-                                    </span>
-                                </div>
-                                {mysaveData.pkgAnalysisVO.length ? (
-                                    <div className="mt-5 overflow-x-auto pb-1">
-                                        <div className="flex h-40 min-w-120 items-end gap-1 border-b border-slate-200">
-                                            {mysaveData.pkgAnalysisVO.map((point) => {
-                                                const height = point.totalPkg
-                                                    ? Math.max((point.totalPkg / mysaveMaxParcels) * 100, 6)
-                                                    : 2
-                                                return (
-                                                    <div
-                                                        key={point.renateTime}
-                                                        title={`วันที่ ${point.renateTime} · ${formatNumber(point.totalPkg)} ชิ้น · Rebate ${formatCurrencyDecimal(point.rebateFee)}`}
-                                                        className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
-                                                    >
-                                                        <div
-                                                            className="w-full max-w-5 rounded-t-sm bg-[#168579]/75 transition-colors group-hover:bg-[#183C43]"
-                                                            style={{ height: `${height}%` }}
-                                                            aria-hidden="true"
-                                                        />
-                                                        <span className="h-4 text-[10px] tabular-nums text-slate-400">
-                                                            {point.renateTime}
-                                                        </span>
-                                                    </div>
-                                                )
-                                            })}
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <p className="mt-4 text-sm text-slate-500">ยังไม่มีข้อมูลรายวันในเดือนนี้</p>
-                                )}
-                            </section>
-                        </div>
-                    </div>
-                ) : null}
-            </section>
 
         </div>
     )

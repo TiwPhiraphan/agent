@@ -6,6 +6,7 @@ import type { ShippingReport } from '../types/shipping-report'
 
 type ShippingReportRow = {
     today: ShippingReport
+    yesterday: ShippingReport
     month: ShippingReport
 }
 
@@ -35,6 +36,10 @@ async function queryShippingReport(
                     'day',
                     (NOW() AT TIME ZONE 'Asia/Bangkok')::date
                 ) AS today,
+                get_shipping_report(
+                    'day',
+                    ((NOW() AT TIME ZONE 'Asia/Bangkok')::date - 1)
+                ) AS yesterday,
                 get_shipping_report(
                     'month',
                     (NOW() AT TIME ZONE 'Asia/Bangkok')::date
@@ -112,10 +117,28 @@ reports.get('/shipping', async (ctx) => {
         )
     }
 
+    const yesterdayParcels = row.yesterday?.summary?.parcels ?? row.today.previous.parcels
+    const todayWithFullYesterday: ShippingReport = {
+        ...row.today,
+        previous: {
+            parcels: yesterdayParcels,
+            receipts: row.yesterday?.summary?.receipts ?? row.today.previous.receipts,
+            revenue: row.yesterday?.summary?.revenue ?? row.today.previous.revenue,
+        },
+        comparison: {
+            parcelsPercent:
+                yesterdayParcels === 0
+                    ? null
+                    : Math.round(
+                          ((row.today.summary.parcels - yesterdayParcels) / yesterdayParcels) * 1000,
+                      ) / 10,
+        },
+    }
+
     return ctx.json({
         code: 200,
         msg: 'โหลดรายงานสำเร็จ',
-        data: { today: row.today, month: row.month },
+        data: { today: todayWithFullYesterday, month: row.month },
     })
 })
 
