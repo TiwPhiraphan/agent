@@ -9,6 +9,11 @@ import type {
     Payload as PackageListPayload,
     Result as PackageListResult,
 } from '../types/mysave/package-list'
+import type {
+    PackageCountsData,
+    Payload as PackageCountsPayload,
+    Result as PackageCountsResult,
+} from '../types/mysave/package-counts'
 import {
     PACKAGE_CANCEL_REASONS,
     type Payload as PackageCancelPayload,
@@ -42,6 +47,41 @@ import type {
 
 const MYSAVE_BASE = 'https://api.mysave.co/express_v2'
 const VALID_EXPRESS_CODES = new Set(['', 'FLASH', 'KEX', 'THAIPOST'])
+const PACKAGE_COUNT_EXPRESS_GROUPS: Array<{
+    target: keyof PackageCountsData
+    codes: string[]
+}> = [
+    { target: 'FLASH', codes: ['FLASH', 'FLASHFRUIT', 'FLASHBULKY'] },
+    { target: 'THAIPOST', codes: ['THAIPOST'] },
+    { target: 'KERRY', codes: ['KERRY'] },
+    { target: 'MYSAVEFRUIT', codes: ['MYSAVEFRUIT'] },
+]
+
+const mysaveTokenQueues = new Map<string, Promise<void>>()
+
+async function enqueueMysaveRequest<T>(
+    token: string | undefined,
+    task: () => Promise<T>,
+): Promise<T> {
+    if (!token) return task()
+
+    const previous = mysaveTokenQueues.get(token) ?? Promise.resolve()
+    let release!: () => void
+    const current = new Promise<void>((resolve) => {
+        release = resolve
+    })
+    mysaveTokenQueues.set(token, current)
+
+    await previous.catch(() => undefined)
+    try {
+        return await task()
+    } finally {
+        release()
+        if (mysaveTokenQueues.get(token) === current) {
+            mysaveTokenQueues.delete(token)
+        }
+    }
+}
 
 function isValidDateTime(value: unknown): value is string {
     if (typeof value !== 'string') return false
@@ -63,16 +103,19 @@ async function fetchMysave<Req = unknown, Res extends { code: number; msg: strin
     payload?: Req,
     options: Pick<RequestInit, 'signal'> = {},
 ): Promise<Res | SessionFailure> {
-    const sess = new session.init(ctx.get('token'))
-    const result = await sess.fetch<Req, Res>(method, url, payload, options)
-    if (result.code === 401) {
-        const refreshed = await refreshMysaveToken(ctx)
-        if (refreshed) {
-            const retrySess = new session.init(refreshed.token)
-            return retrySess.fetch<Req, Res>(method, url, payload, options)
+    const token = ctx.get('token')
+    return enqueueMysaveRequest(token, async () => {
+        const sess = new session.init(token)
+        const result = await sess.fetch<Req, Res>(method, url, payload, options)
+        if (result.code === 401) {
+            const refreshed = await refreshMysaveToken(ctx)
+            if (refreshed) {
+                const retrySess = new session.init(refreshed.token)
+                return retrySess.fetch<Req, Res>(method, url, payload, options)
+            }
         }
-    }
-    return result
+        return result
+    })
 }
 
 async function resolveAgentId(
@@ -236,6 +279,98 @@ mysave.post('/package-list', async (ctx) => {
         { signal: AbortSignal.timeout(20_000) },
     )
     return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายการพัสดุได้')
+})
+
+mysave.post('/package-counts', async (ctx) => {
+    const body = await ctx.req
+        .json<Partial<PackageCountsPayload>>()
+        .catch(() => null)
+
+    if (!body) {
+        return ctx.json(
+            { code: 400, msg: 'ข้อมูลค้นหาจำนวนพัสดุไม่ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const startTime = body.startTime
+    const endTime = body.endTime
+    const pkgStatus = body.pkgStatus ?? '12'
+    const validStatuses = new Set(['', '0', '1', '2', '5', '7', '8', '9', '11', '12'])
+
+    if (
+        !isValidDateTime(startTime) ||
+        !isValidDateTime(endTime) ||
+        startTime > endTime ||
+        !validStatuses.has(pkgStatus)
+    ) {
+        return ctx.json(
+            { code: 400, msg: 'กรุณาระบุช่วงวันที่หรือสถานะพัสดุให้ถูกต้อง', data: null },
+            400,
+        )
+    }
+
+    const agentResult = await resolveAgentId(ctx)
+    if (!agentResult.ok) return agentResult.response
+    const agentId = agentResult.agentId
+
+    const counts: PackageCountsData = {
+        FLASH: 0,
+        THAIPOST: 0,
+        KERRY: 0,
+        MYSAVEFRUIT: 0,
+    }
+
+    for (const group of PACKAGE_COUNT_EXPRESS_GROUPS) {
+        for (const expressCode of group.codes) {
+            if (ctx.req.raw.signal?.aborted) {
+                return ctx.json(
+                    { code: 408, msg: 'ยกเลิกการโหลดจำนวนพัสดุแล้ว', data: null },
+                    408,
+                )
+            }
+
+            const payload: PackageListPayload = {
+                agentId,
+                startTime,
+                endTime,
+                expressCode,
+                pageIndex: 1,
+                interFlag: 0,
+                pageSize: 1,
+                pkgStatus,
+                expressPkgNum: '',
+                senderPhone: '',
+                senderName: '',
+                receiverName: '',
+                contactName: '',
+                receiverPhone: '',
+                isSender: '',
+                payStatus: 2,
+            }
+
+            const result = await fetchMysave<PackageListPayload, PackageListResult>(
+                ctx,
+                'POST',
+                `${MYSAVE_BASE}/pkgInfo/queryListWithoutNoPay`,
+                payload,
+                { signal: AbortSignal.timeout(20_000) },
+            )
+
+            if (result.code !== 200 || !result.data) {
+                return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดจำนวนพัสดุได้')
+            }
+
+            counts[group.target] += result.data.total ?? 0
+        }
+    }
+
+    const response: PackageCountsResult = {
+        code: 200,
+        msg: 'success',
+        data: counts,
+    }
+    return ctx.json(response)
 })
 
 mysave.post('/package-cancel', async (ctx) => {

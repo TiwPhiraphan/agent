@@ -14,9 +14,9 @@ import type {
     Result as PickupNoticeResult,
 } from '../../worker/types/mysave/pickup-notice'
 import type {
-    Payload as PackageListPayload,
-    Result as PackageListResult,
-} from '../../worker/types/mysave/package-list'
+    Payload as PackageCountsPayload,
+    Result as PackageCountsResult,
+} from '../../worker/types/mysave/package-counts'
 
 type PickupAnalysisPayload = Omit<MySavePickupAnalysisPayload, 'agentId'>
 type AnalysisItem = PickupAnalysisResult['data'][number]
@@ -211,39 +211,26 @@ export default function PickupPage() {
             : null
         : 'ไม่พบข้อมูลร้านค้าสำหรับโหลดประวัติเรียกรับ'
 
-    const packageCacheRef = useRef<{ key: string; promise: Promise<PackageListResult> } | null>(null)
+    const packageCacheRef = useRef<{ key: string; promise: Promise<PackageCountsResult> } | null>(null)
 
     const getPackages = useCallback((agentId: string, today: string) => {
         const key = `${agentId}|${today}`
         if (packageCacheRef.current?.key === key) return packageCacheRef.current.promise
         const promise = (async () => {
             const client = new session.init()
-            const result = await client.fetch<PackageListPayload, PackageListResult>(
+            const result = await client.fetch<PackageCountsPayload, PackageCountsResult>(
                 'POST',
-                '/api/mysave/package-list',
+                '/api/mysave/package-counts',
                 {
-                    agentId,
                     startTime: `${shiftDate(today, -3)} 00:00:00`,
                     endTime: `${today} 23:59:59`,
-                    expressCode: '',
-                    pageIndex: 1,
-                    interFlag: 0,
-                    pageSize: 100,
                     pkgStatus: '12',
-                    expressPkgNum: '',
-                    senderPhone: '',
-                    senderName: '',
-                    receiverName: '',
-                    contactName: '',
-                    receiverPhone: '',
-                    isSender: '',
-                    payStatus: 2,
                 },
             )
             if (result.code !== 200) {
-                throw new Error(result.msg || 'ไม่สามารถโหลดรายการพัสดุได้')
+                throw new Error(result.msg || 'ไม่สามารถโหลดจำนวนพัสดุได้')
             }
-            return result as PackageListResult
+            return result as PackageCountsResult
         })()
         packageCacheRef.current = { key, promise }
         promise.catch(() => {
@@ -290,11 +277,10 @@ export default function PickupPage() {
                 const packages = await getPackages(agentId, today)
                 if (!current) return
 
-                const records = packages.data?.records || []
-                for (const express of ['FLASH', 'THAIPOST', 'KERRY', 'MYSAVEFRUIT']) {
-                    const item = result.data.find((i) => i.expressCode.startsWith(express))
+                for (const express of ['FLASH', 'THAIPOST', 'KERRY', 'MYSAVEFRUIT'] as const) {
+                    const item = result.data.find((i) => i.expressCode === express)
                     if (item) {
-                        const count = records.filter((pkg) => pkg.expressCode === item.expressCode).length.toString()
+                        const count = String(packages.data?.[express] ?? 0)
                         item.pkgCount = count
                         item.pkgPrintedCount = count
                     }
