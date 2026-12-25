@@ -48,6 +48,26 @@ auth.post('/check-token', async (ctx) => {
     })
 })
 
+auth.get('/mysave-token', async (ctx) => {
+    const sessionResult = await authenticateSession(ctx)
+    if (sessionResult.ok === false) return sessionResult.response
+
+    const mysave = await ensureMysaveToken(ctx)
+    if (!mysave) {
+        return ctx.json({ code: 500, msg: 'Failed to load mysave token.', data: null }, 500)
+    }
+
+    return ctx.json({
+        code: 200,
+        msg: 'Loaded mysave token.',
+        data: {
+            token: mysave.token,
+            agentId: mysave.agentId,
+            updatedAt: mysave.updatedAt,
+        },
+    })
+})
+
 auth.post('/login', async (ctx) => {
     const body = await ctx.req.json<{ username?: unknown; password?: unknown }>().catch(() => null)
     const username = typeof body?.username === 'string' ? body.username.trim() : ''

@@ -18,7 +18,7 @@ type MysaveTokenRow = {
     updated_at: number
 }
 
-const inFlightRefreshes = new Map<string, Promise<{ token: string; agentId: string } | null>>()
+const inFlightRefreshes = new Map<string, Promise<{ token: string; agentId: string; updatedAt: number } | null>>()
 
 export function getBaseCookieOptions(ctx: Context<Environment>) {
     const isHttps =
@@ -60,15 +60,16 @@ export async function loginToMysave(
 export async function getMysaveTokenFromDb(
     db: D1Database,
     phone: string,
-): Promise<{ token: string; agentId: string } | null> {
+): Promise<{ token: string; agentId: string; updatedAt: number } | null> {
     const row = await db
-        .prepare('SELECT token, agent_id FROM mysave_tokens WHERE phone = ? LIMIT 1')
+        .prepare('SELECT token, agent_id, updated_at FROM mysave_tokens WHERE phone = ? LIMIT 1')
         .bind(phone)
-        .first<Pick<MysaveTokenRow, 'token' | 'agent_id'>>()
+        .first<Pick<MysaveTokenRow, 'token' | 'agent_id' | 'updated_at'>>()
     if (!row?.token) return null
     return {
         token: row.token,
         agentId: row.agent_id ?? '',
+        updatedAt: row.updated_at,
     }
 }
 
@@ -77,7 +78,7 @@ export async function saveMysaveTokenToDb(
     phone: string,
     token: string,
     agentId?: string | null,
-): Promise<void> {
+): Promise<number> {
     const now = Date.now()
     await db
         .prepare(
@@ -90,11 +91,12 @@ export async function saveMysaveTokenToDb(
         )
         .bind(phone, token, agentId ?? null, now)
         .run()
+    return now
 }
 
 export async function refreshMysaveToken(
     ctx: Context<Environment>,
-): Promise<{ token: string; agentId: string } | null> {
+): Promise<{ token: string; agentId: string; updatedAt: number } | null> {
     const { MYSAVE_ACCESS_PHONE, DB } = ctx.env
     if (!MYSAVE_ACCESS_PHONE || !DB) return null
 
@@ -103,7 +105,7 @@ export async function refreshMysaveToken(
         pending = (async () => {
             const loginResult = await loginToMysave(MYSAVE_ACCESS_PHONE)
             if (!loginResult.ok) return null
-            await saveMysaveTokenToDb(
+            const updatedAt = await saveMysaveTokenToDb(
                 DB,
                 MYSAVE_ACCESS_PHONE,
                 loginResult.token,
@@ -112,6 +114,7 @@ export async function refreshMysaveToken(
             return {
                 token: loginResult.token,
                 agentId: loginResult.agentId ?? '',
+                updatedAt,
             }
         })().finally(() => {
             inFlightRefreshes.delete(MYSAVE_ACCESS_PHONE)
@@ -131,7 +134,7 @@ export async function refreshMysaveToken(
 
 export async function ensureMysaveToken(
     ctx: Context<Environment>,
-): Promise<{ token: string; agentId: string } | null> {
+): Promise<{ token: string; agentId: string; updatedAt: number } | null> {
     const { MYSAVE_ACCESS_PHONE, DB } = ctx.env
     if (!MYSAVE_ACCESS_PHONE || !DB) return null
 

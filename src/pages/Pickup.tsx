@@ -575,7 +575,7 @@ export default function PickupPage() {
                     <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                         {analysisItems.map((item, idx) => {
                             const logoUrl = getSafeExternalUrl(item.expressLogo)
-                            const canNotice = item.expressCode === 'FLASH' && !item.isNotice
+                            const canNotice = item.expressCode === 'FLASH' && !item.isNotice && parseInt(item.pkgCount) > 0
                             return (
                                 <article
                                     key={`${item.expressCode}-${idx}`}
@@ -602,8 +602,8 @@ export default function PickupPage() {
                                             </div>
                                             <span
                                                 className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.isNotice
-                                                        ? 'bg-emerald-50 text-emerald-700'
-                                                        : 'bg-amber-50 text-amber-800'
+                                                    ? 'bg-emerald-50 text-emerald-700'
+                                                    : 'bg-amber-50 text-amber-800'
                                                     }`}
                                             >
                                                 {item.isNotice ? 'แจ้งเข้ารับแล้ว' : 'รอแจ้งเข้ารับ'}
@@ -1029,8 +1029,8 @@ export default function PickupPage() {
                                             type="button"
                                             onClick={() => setNoticeForm((curr) => ({ ...curr, pickupStaffInfoId: staff.id }))}
                                             className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${noticeForm.pickupStaffInfoId === staff.id
-                                                    ? 'border-[#168579] bg-[#E5F3F0] text-[#126E65]'
-                                                    : 'border-slate-200 bg-white text-slate-600 hover:border-[#9BCBC3]'
+                                                ? 'border-[#168579] bg-[#E5F3F0] text-[#126E65]'
+                                                : 'border-slate-200 bg-white text-slate-600 hover:border-[#9BCBC3]'
                                                 }`}
                                         >
                                             {staff.name} ({staff.id})

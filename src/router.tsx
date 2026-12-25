@@ -9,6 +9,7 @@ import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import ParcelsPage from './pages/Parcels'
 import PickupPage from './pages/Pickup'
+import SessionPage from './pages/Session'
 import { infoStore } from './stores/info'
 
 type CheckSessionResponse = {
@@ -87,6 +88,10 @@ const router = createBrowserRouter([
             {
                 path: 'pickup',
                 element: <PickupPage />,
+            },
+            {
+                path: 'session',
+                element: <SessionPage />,
             },
         ],
     },

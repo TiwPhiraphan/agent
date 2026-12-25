@@ -70,7 +70,8 @@
 │   │   ├── Login.tsx          # /login — Admin sign-in page
 │   │   ├── NotFound.tsx       # * — 404 page
 │   │   ├── Parcels.tsx        # /parcels — Parcel search, filtering, detail modal, label printing & recall
-│   │   └── Pickup.tsx         # /pickup — Daily pickup analysis, courier notice request & pickup history
+│   │   ├── Pickup.tsx         # /pickup — Daily pickup analysis, courier notice request & pickup history
+│   │   └── Session.tsx        # /session — Authenticated Mysave token viewer, copy & check/refresh trigger
 │   └── stores/
 │       └── info.ts            # External store for Mysave agent info (/api/mysave/info)
 └── worker/                    # Hono Cloudflare Worker API (/api/*)
@@ -143,6 +144,7 @@ Defined in `cloudflare.config.ts` and typed in `worker/types/bindings.ts`:
 - **Auth Routes (`worker/routes/auth.ts`)**:
   - `POST /api/auth/login`: Validates `username` & `password` against D1 `users` (`password_hash`), ensures a shared Mysave token exists in D1 `mysave_tokens` (logging in to Mysave only if not already stored), and sets the persistent 400-day session cookie.
   - `POST /api/auth/check-session`: Validates current cookie and D1 user via `authenticateSession`.
+  - `GET /api/auth/mysave-token`: Requires an active portal session (`authenticateSession`) and returns the current shared Mysave `token`, `agentId`, and `updatedAt` from D1.
   - `POST /api/auth/check-token`: Requires an active portal session (`authenticateSession`), probes Mysave (`getAgentInfo`) with the D1 token, and immediately refreshes + updates D1 via `refreshMysaveToken` if Mysave returns `401` (overwritten by the main Mysave system).
   - `POST /api/auth/logout`: Clears session cookie (leaves shared Mysave token in D1 intact for other active sessions).
 - **Frontend Route Guards (`src/router.tsx`) & Shell (`src/layouts/AppLayout.tsx`)**:

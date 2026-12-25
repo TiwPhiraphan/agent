@@ -318,12 +318,12 @@ function DateRangePicker({
                                 aria-pressed={selected}
                                 onClick={() => selectDate(date)}
                                 className={`mx-auto flex size-8 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums transition ${selected
-                                        ? 'bg-[#168579] font-semibold text-white'
-                                        : inRange
-                                            ? 'bg-[#E5F3F0] text-[#126E65]'
-                                            : outsideMonth
-                                                ? 'text-slate-300 hover:bg-slate-100'
-                                                : 'text-slate-700 hover:bg-slate-100'
+                                    ? 'bg-[#168579] font-semibold text-white'
+                                    : inRange
+                                        ? 'bg-[#E5F3F0] text-[#126E65]'
+                                        : outsideMonth
+                                            ? 'text-slate-300 hover:bg-slate-100'
+                                            : 'text-slate-700 hover:bg-slate-100'
                                     }`}
                             >
                                 {Number(date.slice(-2))}
@@ -934,7 +934,7 @@ export default function ParcelsPage() {
                 return printUrl
             }, 'ไม่สามารถสร้างใบปะหน้าได้')
 
-            if (!outcome.ok) {
+            if (outcome.ok === false) {
                 setActionError(outcome.error)
                 return
             }
@@ -968,7 +968,7 @@ export default function ParcelsPage() {
                 return printUrl
             }, 'ไม่สามารถสร้างใบเสร็จได้')
 
-            if (!outcome.ok) {
+            if (outcome.ok === false) {
                 setActionError(outcome.error)
                 return
             }
@@ -1001,7 +1001,7 @@ export default function ParcelsPage() {
                 return printUrl
             }, 'ไม่สามารถสร้างใบปะหน้าได้')
 
-            if (!outcome.ok) {
+            if (outcome.ok === false) {
                 setLabelPrintError(outcome.error)
                 return
             }
@@ -1150,7 +1150,7 @@ export default function ParcelsPage() {
                             onChange={(range) => setDraftFilters((current) => ({ ...current, ...range }))}
                         />
                     </div>
-                    <label className="text-xs font-semibold text-slate-600">
+                    <label className="text-xs sm:pt-2 font-semibold text-slate-600">
                         เบอร์โทรผู้รับ
                         <input
                             type="tel"
@@ -1612,8 +1612,8 @@ export default function ParcelsPage() {
                                         <label
                                             key={reason}
                                             className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${cancelReason === reason
-                                                    ? 'border-[#168579] bg-[#F0F8F6] text-[#183C43]'
-                                                    : 'border-slate-200 text-slate-700 hover:border-[#9BCBC3]'
+                                                ? 'border-[#168579] bg-[#F0F8F6] text-[#183C43]'
+                                                : 'border-slate-200 text-slate-700 hover:border-[#9BCBC3]'
                                                 }`}
                                         >
                                             <input
