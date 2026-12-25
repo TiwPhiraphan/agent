@@ -71,7 +71,7 @@ export default function SessionPage() {
 
     const applyTokenResult = useCallback(
         (res: Awaited<ReturnType<typeof requestMysaveToken>>) => {
-            if (!res.ok) {
+            if (res.ok === false) {
                 if (res.unauthorized) {
                     navigate('/login', { replace: true })
                     return
@@ -200,9 +200,9 @@ export default function SessionPage() {
                         </div>
 
                         {loading ? (
-                            <div className="flex h-12 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-500">
-                                <span className="size-4 animate-spin rounded-full border-2 border-brand-600/25 border-t-brand-600" />
-                                <span>กำลังโหลด token...</span>
+                            <div role="status" aria-label="กำลังโหลด token" className="flex flex-col gap-2.5 sm:flex-row">
+                                <span className="block h-10.5 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                <span className="block h-10.5 w-full shrink-0 rounded-xl bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none sm:w-32" />
                             </div>
                         ) : (
                             <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -236,13 +236,23 @@ export default function SessionPage() {
                         <div>
                             <dt className="text-xs font-medium text-slate-500">Agent ID</dt>
                             <dd className="mt-0.5 font-mono text-slate-800">
-                                {tokenData?.agentId || '-'}
+                                {loading ? (
+                                    <span className="inline-block h-5 w-36 align-middle rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                ) : (
+                                    tokenData?.agentId || '-'
+                                )}
                             </dd>
                         </div>
                         <div>
                             <dt className="text-xs font-medium text-slate-500">อัปเดตล่าสุด</dt>
                             <dd className="mt-0.5 text-slate-800">
-                                {tokenData ? formatUpdatedAt(tokenData.updatedAt) : '-'}
+                                {loading ? (
+                                    <span className="inline-block h-5 w-44 align-middle rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                ) : tokenData ? (
+                                    formatUpdatedAt(tokenData.updatedAt)
+                                ) : (
+                                    '-'
+                                )}
                             </dd>
                         </div>
                     </dl>

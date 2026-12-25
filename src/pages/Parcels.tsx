@@ -641,7 +641,7 @@ export default function ParcelsPage() {
         refreshKey,
     ])
     const queryMatches = queryState?.requestKey === requestKey
-    const data = queryMatches ? queryState.data : null
+    const data = queryState?.data ?? null
     const loading = Boolean(agentId) && !queryMatches
     const error = agentId
         ? queryMatches
@@ -1241,10 +1241,10 @@ export default function ParcelsPage() {
                 </div>
             ) : null}
 
-            {loading ? (
+            {loading && !queryState ? (
                 <ParcelSkeleton />
             ) : error ? null : data?.records.length ? (
-                <>
+                <div className={`space-y-4 transition-opacity ${loading ? 'pointer-events-none opacity-60' : ''}`}>
                     <div className="hidden overflow-hidden rounded-2xl border border-[#DCE9E7] bg-white sm:flex">
                         <div className="min-w-0 flex-1 overflow-x-auto">
                             <table className="w-full min-w-263.5 table-auto text-left text-sm">
@@ -1521,7 +1521,7 @@ export default function ParcelsPage() {
                             </button>
                         </nav>
                     ) : null}
-                </>
+                </div>
             ) : error ? null : (
                 <div className="rounded-2xl border border-[#DCE9E7] bg-white px-6 py-14 text-center">
                     <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#E5F3F0] text-[#168579]">

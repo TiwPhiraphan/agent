@@ -181,10 +181,14 @@ export default function PickupPage() {
     }))
 
     const analysisKey = `${agentId ?? ''}|${analysisDate}|${analysisRefresh}`
-    const analysisLoading = Boolean(agentId) && analysisState?.key !== analysisKey
-    const analysisItems = analysisState?.key === analysisKey ? analysisState.items.filter(i => ['FLASH', 'THAIPOST', 'KERRY', 'MYSAVEFRUIT'].includes(i.expressCode)) : []
+    const analysisMatches = analysisState?.key === analysisKey
+    const analysisLoading = Boolean(agentId) && !analysisMatches
+    const activeAnalysisState = analysisMatches ? analysisState : analysisState
+    const analysisItems = (activeAnalysisState?.items ?? []).filter((i) =>
+        ['FLASH', 'THAIPOST', 'KERRY', 'MYSAVEFRUIT'].includes(i.expressCode),
+    )
     const analysisError = agentId
-        ? analysisState?.key === analysisKey
+        ? analysisMatches
             ? analysisState.error
             : null
         : 'ไม่พบข้อมูลร้านค้าสำหรับโหลดยอดเข้ารับ'
@@ -198,10 +202,11 @@ export default function PickupPage() {
         page,
         historyRefresh,
     ])
-    const historyLoading = Boolean(agentId) && historyState?.key !== historyKey
-    const historyData = historyState?.key === historyKey ? historyState.data : null
+    const historyMatches = historyState?.key === historyKey
+    const historyLoading = Boolean(agentId) && !historyMatches
+    const historyData = historyState?.data ?? null
     const historyError = agentId
-        ? historyState?.key === historyKey
+        ? historyMatches
             ? historyState.error
             : null
         : 'ไม่พบข้อมูลร้านค้าสำหรับโหลดประวัติเรียกรับ'
@@ -553,17 +558,17 @@ export default function PickupPage() {
                     <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
                         {analysisError}
                     </div>
-                ) : analysisLoading ? (
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                ) : analysisLoading && !analysisState ? (
+                    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
                         {[0, 1, 2, 3].map((item) => (
-                            <div key={item} className="space-y-3 rounded-2xl border border-[#DCE9E7] bg-white p-5">
-                                <span className="block h-16 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse" />
+                            <div key={item} className="space-y-3 rounded-2xl border border-[#DCE9E7] bg-white p-4">
+                                <span className="block h-20 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
                                 <div className="flex items-center justify-between">
-                                    <span className="h-5 w-20 rounded bg-slate-200 motion-safe:animate-pulse" />
-                                    <span className="h-6 w-20 rounded-full bg-slate-100 motion-safe:animate-pulse" />
+                                    <span className="h-5 w-20 rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                    <span className="h-6 w-20 rounded-full bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
                                 </div>
-                                <span className="block h-14 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse" />
-                                <span className="block h-10 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse" />
+                                <span className="block h-16 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                <span className="block h-10 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
                             </div>
                         ))}
                     </div>
@@ -572,7 +577,11 @@ export default function PickupPage() {
                         ยังไม่มีรายการพัสดุสำหรับวันที่เลือก
                     </div>
                 ) : (
-                    <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                    <div
+                        className={`grid grid-cols-2 gap-4 transition-opacity md:grid-cols-3 lg:grid-cols-4 ${
+                            analysisLoading ? 'pointer-events-none opacity-60' : ''
+                        }`}
+                    >
                         {analysisItems.map((item, idx) => {
                             const logoUrl = getSafeExternalUrl(item.expressLogo)
                             const canNotice = item.expressCode === 'FLASH' && !item.isNotice && parseInt(item.pkgCount) > 0
@@ -583,7 +592,7 @@ export default function PickupPage() {
                                 >
                                     <div className="space-y-3">
                                         {logoUrl ? (
-                                            <div className="flex w-full items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50/60">
+                                            <div className="flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50/60 p-2">
                                                 <img
                                                     src={logoUrl}
                                                     alt={item.expressCode}
@@ -732,12 +741,77 @@ export default function PickupPage() {
                     <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
                         {historyError}
                     </div>
-                ) : historyLoading ? (
-                    <div className="rounded-2xl border border-[#DCE9E7] bg-white p-6 text-center text-sm text-slate-500">
-                        กำลังโหลดประวัติการเรียกรับพัสดุ...
+                ) : historyLoading && !historyState ? (
+                    <div role="status" aria-label="กำลังโหลดประวัติการเรียกรับพัสดุ">
+                        <div className="hidden overflow-hidden rounded-2xl border border-[#DCE9E7] bg-white md:block" aria-hidden="true">
+                            <table className="w-full min-w-230 text-left text-sm">
+                                <thead className="bg-[#F4F8F7] text-xs font-semibold text-slate-500">
+                                    <tr>
+                                        <th className="px-5 py-3.5">วันที่แจ้ง / Ticket</th>
+                                        <th className="px-5 py-3.5">ขนส่ง</th>
+                                        <th className="px-5 py-3.5">สถานะ</th>
+                                        <th className="px-5 py-3.5">พนักงานเข้ารับ</th>
+                                        <th className="px-5 py-3.5">จำนวนพัสดุ</th>
+                                        <th className="px-5 py-3.5">หมายเหตุ</th>
+                                        <th className="px-5 py-3.5 text-right">รายละเอียด</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {[0, 1, 2, 3, 4].map((row) => (
+                                        <tr key={row}>
+                                            <td className="px-5 py-3.5">
+                                                <div className="space-y-1.5">
+                                                    <span className="block h-4 w-32 rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                                    <span className="block h-3 w-24 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                                </div>
+                                            </td>
+                                            <td className="px-5 py-3.5">
+                                                <span className="block h-4 w-16 rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            </td>
+                                            <td className="px-5 py-3.5">
+                                                <span className="block h-6 w-24 rounded-full bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            </td>
+                                            <td className="px-5 py-3.5">
+                                                <div className="space-y-1.5">
+                                                    <span className="block h-4 w-28 rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                                    <span className="block h-3 w-20 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                                </div>
+                                            </td>
+                                            <td className="px-5 py-3.5">
+                                                <span className="block h-4 w-12 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            </td>
+                                            <td className="px-5 py-3.5">
+                                                <span className="block h-4 w-24 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            </td>
+                                            <td className="px-5 py-3.5 text-right">
+                                                <span className="ml-auto block h-8 w-20 rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="space-y-3 md:hidden" aria-hidden="true">
+                            {[0, 1, 2].map((card) => (
+                                <div key={card} className="space-y-3 rounded-2xl border border-[#DCE9E7] bg-white p-4">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="space-y-1.5">
+                                            <span className="block h-4 w-32 rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            <span className="block h-3 w-24 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                        </div>
+                                        <span className="block h-6 w-20 rounded-full bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <span className="block h-4 w-24 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                        <span className="block h-4 w-20 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                    </div>
+                                    <span className="block h-9 w-full rounded-xl bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 ) : historyData?.records.length ? (
-                    <>
+                    <div className={`transition-opacity ${historyLoading ? 'pointer-events-none opacity-60' : ''}`}>
                         <div className="hidden overflow-hidden rounded-2xl border border-[#DCE9E7] bg-white md:block">
                             <div className="overflow-x-auto">
                                 <table className="w-full min-w-230 text-left text-sm">
@@ -908,7 +982,7 @@ export default function PickupPage() {
                                 </button>
                             </nav>
                         ) : null}
-                    </>
+                    </div>
                 ) : (
                     <div className="rounded-2xl border border-[#DCE9E7] bg-white px-6 py-12 text-center text-sm text-slate-500">
                         ไม่พบประวัติการเรียกเข้ารับพัสดุในช่วงวันที่ที่เลือก

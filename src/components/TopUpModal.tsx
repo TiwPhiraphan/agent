@@ -714,8 +714,23 @@ function TopUpDialog({ onClose }: { onClose: () => void }) {
                                 {listError}
                             </div>
                         ) : listLoading && records.length === 0 ? (
-                            <div className="rounded-xl border border-slate-200 bg-surface-app px-4 py-6 text-center text-xs text-slate-500">
-                                กำลังโหลดรายการเติมเงิน...
+                            <div
+                                role="status"
+                                aria-label="กำลังโหลดรายการเติมเงิน"
+                                className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200"
+                            >
+                                {[0, 1, 2, 3].map((row) => (
+                                    <div key={row} aria-hidden="true" className="flex items-center justify-between gap-3 px-4 py-3">
+                                        <div className="space-y-1.5">
+                                            <span className="block h-4 w-24 rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            <span className="block h-3 w-36 rounded bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="block h-5 w-16 rounded-full bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                            <span className="block h-4 w-14 rounded bg-slate-200 motion-safe:animate-pulse motion-reduce:animate-none" />
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         ) : records.length === 0 ? (
                             <div className="rounded-xl border border-slate-200 bg-surface-app px-4 py-6 text-center text-xs text-slate-500">
