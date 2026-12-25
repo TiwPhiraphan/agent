@@ -182,6 +182,7 @@ Defined in `cloudflare.config.ts` and typed in `worker/types/bindings.ts`:
 - Displays shop header, refresh control, loading skeleton (`ReportSkeleton`), and error retry state.
 - **KPI Summary Cards**: "วันนี้" (today, dark teal card) and "เดือนนี้" (current month, light card) showing parcel count, receipt revenue (`฿`), receipt count, and percentage comparison vs. previous day / month-to-date.
 - **Carrier Breakdown**: Daily and monthly parcel quantities for `FLASH`, `KEX`, and `THAIPOST`.
+- **In-Shop Parcels (Next-Day Pickup)**: Fetches `POST /api/mysave/package-counts` (`pkgStatus: '12'`, last 30 days in `Asia/Bangkok`) to show parcels currently at the branch awaiting courier pickup by carrier (`THAIPOST`, `FLASH`, `KEX`, `MYSAVEFRUIT`).
 - **Payment Mix**: Monthly receipt counts and revenue by `CASH`, `PROMPTPAY`, and `SPLIT`.
 - **Monthly Daily Bar Chart**: Daily parcel counts across the month with hover tooltips.
 - **Files**: `src/pages/Home.tsx`, `worker/routes/reports.ts` (`GET /api/reports/shipping`), `worker/types/shipping-report.ts`, `sql/schema.postgres.sql` (`get_shipping_report`)

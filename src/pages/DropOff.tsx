@@ -634,7 +634,7 @@ export default function DropOffPage() {
                         {scanInput.trim() && (
                             <button
                                 type="submit"
-                                className="border-l border-[#CBE3DF] bg-[#E5F3F0] px-3.5 text-xs font-semibold text-[#126E65] transition hover:bg-[#d5ece7]"
+                                className="border-l cursor-pointer border-[#CBE3DF] bg-[#E5F3F0] px-3.5 text-xs font-semibold text-[#126E65] transition hover:bg-[#d5ece7]"
                             >
                                 เพิ่ม
                             </button>
@@ -643,7 +643,7 @@ export default function DropOffPage() {
                             type="button"
                             onClick={() => setScannerOpen(true)}
                             title="เปิดกล้องสแกน QR Code"
-                            className="flex items-center gap-1.5 border-l border-[#CBE3DF] bg-[#168579] px-4 text-sm font-semibold text-white transition hover:bg-[#126E65]"
+                            className="flex items-center cursor-pointer gap-1.5 border-l border-[#CBE3DF] bg-[#168579] px-4 text-sm font-semibold text-white transition hover:bg-[#126E65]"
                         >
                             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
@@ -670,7 +670,7 @@ export default function DropOffPage() {
                                 <button
                                     type="button"
                                     onClick={() => setStagedPnos([])}
-                                    className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-white hover:text-rose-600"
+                                    className="rounded-lg cursor-pointer px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-white hover:text-rose-600"
                                 >
                                     ล้างทั้งหมด
                                 </button>
@@ -679,7 +679,7 @@ export default function DropOffPage() {
                                 type="button"
                                 disabled={stagedPnos.length === 0 || checkingUnpick}
                                 onClick={() => void handleCheckAllStaged()}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#168579] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                                className="inline-flex items-center cursor-pointer gap-1.5 rounded-xl bg-[#168579] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                             >
                                 {checkingUnpick ? 'กำลังตรวจสอบ...' : `ตรวจสอบทั้งหมด (${stagedPnos.length})`}
                             </button>
@@ -701,7 +701,7 @@ export default function DropOffPage() {
                                     <button
                                         type="button"
                                         onClick={() => removeStagedPno(pno)}
-                                        className="rounded-full p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                        className="rounded-full cursor-pointer p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                                         aria-label={`ลบ ${pno}`}
                                     >
                                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
@@ -719,17 +719,17 @@ export default function DropOffPage() {
             {banner && (
                 <div
                     className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${banner.type === 'success'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                            : banner.type === 'warn'
-                                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                                : 'border-rose-200 bg-rose-50 text-rose-900'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : banner.type === 'warn'
+                            ? 'border-amber-200 bg-amber-50 text-amber-900'
+                            : 'border-rose-200 bg-rose-50 text-rose-900'
                         }`}
                 >
                     <span>{banner.text}</span>
                     <button
                         type="button"
                         onClick={() => setBanner(null)}
-                        className="shrink-0 rounded-md p-1 opacity-70 hover:opacity-100"
+                        className="shrink-0 cursor-pointer rounded-md p-1 opacity-70 hover:opacity-100"
                         aria-label="ปิดการแจ้งเตือน"
                     >
                         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -748,17 +748,17 @@ export default function DropOffPage() {
                             key={tab.id}
                             type="button"
                             onClick={() => setActiveTab(tab.id)}
-                            className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm ${active
-                                    ? 'border-[#168579] bg-[#168579] text-white shadow-xs'
-                                    : 'border-[#DCE9E7] bg-white text-slate-700 hover:border-[#CBE3DF] hover:bg-[#F4F8F7]'
+                            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm ${active
+                                ? 'border-[#168579] bg-[#168579] text-white shadow-xs'
+                                : 'border-[#DCE9E7] bg-white text-slate-700 hover:border-[#CBE3DF] hover:bg-[#F4F8F7]'
                                 }`}
                         >
                             <span>{tab.label}</span>
                             {typeof tab.count === 'number' && (
                                 <span
                                     className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${active
-                                            ? 'bg-white/20 text-white'
-                                            : 'bg-[#E5F3F0] text-[#126E65]'
+                                        ? 'bg-white/20 text-white'
+                                        : 'bg-[#E5F3F0] text-[#126E65]'
                                         }`}
                                 >
                                     {tab.count}
@@ -785,7 +785,7 @@ export default function DropOffPage() {
                             type="button"
                             disabled={actionOrders.length === 0 || prePickingIds.size > 0}
                             onClick={() => void handlePrePickUp(actionOrders)}
-                            className="inline-flex items-center gap-2 rounded-xl bg-[#168579] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#168579] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                         >
                             {prePickingIds.size > 0
                                 ? 'กำลัง Pre Pickup...'
@@ -844,7 +844,7 @@ export default function DropOffPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => setDetailOrder(order)}
-                                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                                                className="rounded-lg cursor-pointer border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
                                             >
                                                 รายละเอียด
                                             </button>
@@ -852,7 +852,7 @@ export default function DropOffPage() {
                                                 type="button"
                                                 disabled={busy}
                                                 onClick={() => void handlePrePickUp([order])}
-                                                className="rounded-lg bg-[#168579] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65] disabled:opacity-50"
+                                                className="rounded-lg cursor-pointer bg-[#168579] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65] disabled:opacity-50"
                                             >
                                                 {busy ? 'กำลังส่ง...' : 'Pre Pickup'}
                                             </button>
@@ -863,7 +863,7 @@ export default function DropOffPage() {
                                                         prev.filter((item) => item.id !== order.id),
                                                     )
                                                 }
-                                                className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                                className="rounded-lg cursor-pointer p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                                                 title="นำออกจากรายการ"
                                                 aria-label={`นำ ${order.pno} ออก`}
                                             >
@@ -897,7 +897,7 @@ export default function DropOffPage() {
                                 type="button"
                                 disabled={loadingConfirm}
                                 onClick={() => void fetchPrePickList()}
-                                className="rounded-xl border border-[#DCE9E7] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-[#F4F8F7] disabled:opacity-50"
+                                className="rounded-xl cursor-pointer border border-[#DCE9E7] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-[#F4F8F7] disabled:opacity-50"
                             >
                                 {loadingConfirm ? 'กำลังโหลด...' : 'รีเฟรช'}
                             </button>
@@ -905,7 +905,7 @@ export default function DropOffPage() {
                                 type="button"
                                 disabled={confirmOrders.length === 0 || confirmingIds.size > 0}
                                 onClick={() => void handleConfirmPickUp(confirmOrders)}
-                                className="inline-flex items-center gap-2 rounded-xl bg-[#168579] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#168579] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
                             >
                                 {confirmingIds.size > 0
                                     ? 'กำลังยืนยัน...'
@@ -967,7 +967,7 @@ export default function DropOffPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => setDetailOrder(order)}
-                                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                                                className="rounded-lg cursor-pointer border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
                                             >
                                                 รายละเอียด
                                             </button>
@@ -975,7 +975,7 @@ export default function DropOffPage() {
                                                 type="button"
                                                 disabled={busy}
                                                 onClick={() => void handleConfirmPickUp([order])}
-                                                className="rounded-lg bg-[#168579] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65] disabled:opacity-50"
+                                                className="rounded-lg cursor-pointer bg-[#168579] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65] disabled:opacity-50"
                                             >
                                                 {busy ? 'กำลังยืนยัน...' : 'ยืนยันพัสดุ'}
                                             </button>
@@ -1019,7 +1019,7 @@ export default function DropOffPage() {
                                 />
                                 <button
                                     type="submit"
-                                    className="rounded-xl border border-[#DCE9E7] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-[#F4F8F7]"
+                                    className="rounded-xl cursor-pointer border border-[#DCE9E7] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-[#F4F8F7]"
                                 >
                                     ค้นหา
                                 </button>
@@ -1045,7 +1045,7 @@ export default function DropOffPage() {
                                 type="button"
                                 disabled={selectedReceivedIds.length === 0 || batchPrinting}
                                 onClick={() => void handlePrintOrders(selectedReceivedIds, true)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#168579] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50"
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#168579] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
@@ -1115,7 +1115,7 @@ export default function DropOffPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => void handleCopyPno(record.pno)}
-                                                                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                                                className="rounded p-1 cursor-pointer text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                                                                 title="คัดลอกเลขพัสดุ"
                                                             >
                                                                 {copiedPno === record.pno ? (
@@ -1155,14 +1155,14 @@ export default function DropOffPage() {
                                                                 type="button"
                                                                 disabled={printing}
                                                                 onClick={() => void handlePrintOrders([record.id])}
-                                                                className="rounded-lg bg-[#E5F3F0] px-2.5 py-1.5 text-xs font-semibold text-[#126E65] transition hover:bg-[#d5ece7] disabled:opacity-50"
+                                                                className="rounded-lg cursor-pointer bg-[#E5F3F0] px-2.5 py-1.5 text-xs font-semibold text-[#126E65] transition hover:bg-[#d5ece7] disabled:opacity-50"
                                                             >
                                                                 {printing ? 'กำลังพิมพ์...' : 'พิมพ์ใบปะหน้า'}
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setDetailOrder(record)}
-                                                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                                                                className="rounded-lg cursor-pointer border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
                                                             >
                                                                 ดูรายละเอียด
                                                             </button>
@@ -1184,8 +1184,8 @@ export default function DropOffPage() {
                                         <div
                                             key={record.id}
                                             className={`rounded-xl border p-3.5 ${checked
-                                                    ? 'border-[#168579] bg-[#E5F3F0]/35'
-                                                    : 'border-[#DCE9E7] bg-white'
+                                                ? 'border-[#168579] bg-[#E5F3F0]/35'
+                                                : 'border-[#DCE9E7] bg-white'
                                                 }`}
                                         >
                                             <div className="flex items-start justify-between gap-2">
@@ -1224,14 +1224,14 @@ export default function DropOffPage() {
                                                     type="button"
                                                     disabled={printing}
                                                     onClick={() => void handlePrintOrders([record.id])}
-                                                    className="flex-1 rounded-lg bg-[#168579] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                                                    className="flex-1 cursor-pointer rounded-lg bg-[#168579] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
                                                 >
                                                     {printing ? 'กำลังพิมพ์...' : 'พิมพ์ใบปะหน้า'}
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => setDetailOrder(record)}
-                                                    className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600"
+                                                    className="rounded-lg cursor-pointer border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600"
                                                 >
                                                     ดูรายละเอียด
                                                 </button>
@@ -1342,7 +1342,7 @@ export default function DropOffPage() {
                                 </select>
                                 <button
                                     type="submit"
-                                    className="flex-1 rounded-xl bg-[#168579] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65]"
+                                    className="flex-1 cursor-pointer rounded-xl bg-[#168579] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65]"
                                 >
                                     ค้นหา
                                 </button>
@@ -1361,7 +1361,7 @@ export default function DropOffPage() {
                                         setCourierPage(1)
                                         setAppliedCourierFilters(reset)
                                     }}
-                                    className="rounded-xl border border-[#DCE9E7] bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                                    className="rounded-xl cursor-pointer border border-[#DCE9E7] bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
                                 >
                                     ล้าง
                                 </button>
@@ -1405,7 +1405,7 @@ export default function DropOffPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => void handleCopyPno(record.pno)}
-                                                                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                                                className="rounded cursor-pointer p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                                                                 title="คัดลอกเลขพัสดุ"
                                                             >
                                                                 {copiedPno === record.pno ? (
@@ -1442,8 +1442,8 @@ export default function DropOffPage() {
                                                     <td className="px-3 py-3">
                                                         <span
                                                             className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${category.isCod
-                                                                    ? 'border-amber-200 bg-amber-50 text-amber-800'
-                                                                    : 'border-slate-200 bg-slate-50 text-slate-700'
+                                                                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                                                                : 'border-slate-200 bg-slate-50 text-slate-700'
                                                                 }`}
                                                         >
                                                             {category.label}
@@ -1455,7 +1455,7 @@ export default function DropOffPage() {
                                                             onClick={() => setDetailOrder(record)}
                                                             title="ดูรายละเอียด"
                                                             aria-label={`ดูรายละเอียด ${record.pno}`}
-                                                            className="inline-flex rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:border-[#168579] hover:bg-[#E5F3F0] hover:text-[#126E65]"
+                                                            className="inline-flex cursor-pointer rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:border-[#168579] hover:bg-[#E5F3F0] hover:text-[#126E65]"
                                                         >
                                                             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                                                 <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
@@ -1502,7 +1502,7 @@ export default function DropOffPage() {
                                                     onClick={() => setDetailOrder(record)}
                                                     title="ดูรายละเอียด"
                                                     aria-label={`ดูรายละเอียด ${record.pno}`}
-                                                    className="rounded-lg border border-slate-200 p-2 text-slate-600"
+                                                    className="rounded-lg cursor-pointer border border-slate-200 p-2 text-slate-600"
                                                 >
                                                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                                         <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
@@ -1583,7 +1583,7 @@ function PaginationBar({
                     type="button"
                     disabled={loading || current <= 1}
                     onClick={() => onPageChange(current - 1)}
-                    className="rounded-lg border border-[#DCE9E7] bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-[#F4F8F7] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="rounded-lg cursor-pointer border border-[#DCE9E7] bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-[#F4F8F7] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                     ก่อนหน้า
                 </button>
@@ -1591,7 +1591,7 @@ function PaginationBar({
                     type="button"
                     disabled={loading || current >= pages}
                     onClick={() => onPageChange(current + 1)}
-                    className="rounded-lg border border-[#DCE9E7] bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-[#F4F8F7] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="rounded-lg cursor-pointer border border-[#DCE9E7] bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-[#F4F8F7] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                     ถัดไป
                 </button>
@@ -1639,7 +1639,7 @@ function DropOffDetailModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                        className="rounded-lg cursor-pointer p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                         aria-label="ปิดรายละเอียด"
                     >
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>

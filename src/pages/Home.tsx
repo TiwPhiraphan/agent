@@ -9,12 +9,32 @@ import type {
     CashcounterAnalysisData,
     Result as CashcounterAnalysisResult,
 } from '../../worker/types/mysave/cashcounter-analysis'
+import type {
+    PackageCountsData,
+    Payload as PackageCountsPayload,
+    Result as PackageCountsResult,
+} from '../../worker/types/mysave/package-counts'
 
 const order = new Map([
     ["THAIPOST", 0],
     ["FLASH", 1],
     ["KEX", 2],
 ])
+
+function getBangkokDateInput(date: Date): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Bangkok',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(date)
+}
+
+function shiftDate(date: string, days: number): string {
+    const shifted = new Date(`${date}T00:00:00Z`)
+    shifted.setUTCDate(shifted.getUTCDate() + days)
+    return shifted.toISOString().slice(0, 10)
+}
 
 function formatNumber(value: number): string {
     return value.toLocaleString('th-TH')
@@ -184,6 +204,11 @@ export default function HomePage() {
         data: CashcounterAnalysisData | null
         error: string | null
     } | null>(null)
+    const [packageCountsState, setPackageCountsState] = useState<{
+        requestKey: string
+        data: PackageCountsData | null
+        error: string | null
+    } | null>(null)
     const requestKey = String(refreshKey)
 
     useEffect(() => {
@@ -252,6 +277,44 @@ export default function HomePage() {
             }
         })()
 
+        void (async () => {
+            try {
+                const today = getBangkokDateInput(new Date())
+                const startDate = shiftDate(today, -29)
+                const result = await client.fetch<PackageCountsPayload, PackageCountsResult>(
+                    'POST',
+                    '/api/mysave/package-counts',
+                    {
+                        startTime: `${startDate} 00:00:00`,
+                        endTime: `${today} 23:59:59`,
+                        pkgStatus: '12',
+                    },
+                )
+
+                if (!current) return
+                if (result.code !== 200 || !result.data) {
+                    setPackageCountsState((prev) => ({
+                        requestKey,
+                        data: prev?.data ?? null,
+                        error: result.msg || 'ไม่สามารถโหลดจำนวนพัสดุคงร้านได้',
+                    }))
+                    return
+                }
+
+                setPackageCountsState({ requestKey, data: result.data, error: null })
+            } catch (error) {
+                if (!current) return
+                setPackageCountsState((prev) => ({
+                    requestKey,
+                    data: prev?.data ?? null,
+                    error:
+                        error instanceof Error
+                            ? error.message
+                            : 'ไม่สามารถโหลดจำนวนพัสดุคงร้านได้',
+                }))
+            }
+        })()
+
         return () => {
             current = false
         }
@@ -265,6 +328,16 @@ export default function HomePage() {
     const mysaveData = mysaveState?.data ?? null
     const mysaveError =
         mysaveState?.requestKey === requestKey ? mysaveState.error : null
+    const packageCountsLoading = packageCountsState?.requestKey !== requestKey
+    const packageCountsData = packageCountsState?.data ?? null
+    const packageCountsError =
+        packageCountsState?.requestKey === requestKey ? packageCountsState.error : null
+    const packageCountsTotal = packageCountsData
+        ? packageCountsData.THAIPOST +
+          packageCountsData.FLASH +
+          packageCountsData.KERRY +
+          packageCountsData.MYSAVEFRUIT
+        : 0
     const mysaveMaxParcels = Math.max(
         ...(mysaveData?.pkgAnalysisVO.map((point) => point.totalPkg) ?? [0]),
         1,
@@ -483,7 +556,59 @@ export default function HomePage() {
                     </section>
 
                     <div className="space-y-5">
-                        <div className="grid gap-5 lg:grid-cols-2">
+                        <div className="grid gap-5 lg:grid-cols-3">
+                            <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                        <h3 className="font-bold text-[#183C43]">พัสดุคงร้าน (รอบวันถัดไป)</h3>
+                                        <p className="mt-0.5 text-xs text-slate-500">
+                                            สาขารับพัสดุแล้ว รอคูเรียร์เข้ารับ
+                                        </p>
+                                    </div>
+                                    <span className="rounded-full bg-[#E5F3F0] px-2.5 py-1 text-xs font-bold tabular-nums text-[#126E65]">
+                                        {packageCountsData
+                                            ? `${formatNumber(packageCountsTotal)} ชิ้น`
+                                            : packageCountsLoading
+                                                ? '...'
+                                                : '-'}
+                                    </span>
+                                </div>
+                                {packageCountsError ? (
+                                    <p role="alert" className="mt-4 text-sm text-rose-700">
+                                        {packageCountsError}
+                                    </p>
+                                ) : packageCountsLoading && !packageCountsData ? (
+                                    <div className="mt-4 space-y-2.5">
+                                        {[0, 1, 2].map((item) => (
+                                            <div
+                                                key={item}
+                                                className="h-7 rounded-lg bg-slate-100 motion-safe:animate-pulse motion-reduce:animate-none"
+                                            />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <ul className={`mt-3 divide-y divide-slate-100 transition-opacity ${packageCountsLoading ? 'opacity-60' : ''}`}>
+                                        {[
+                                            { label: 'THAIPOST', value: packageCountsData?.THAIPOST ?? 0 },
+                                            { label: 'FLASH', value: packageCountsData?.FLASH ?? 0 },
+                                            { label: 'KEX', value: packageCountsData?.KERRY ?? 0 },
+                                            ...(packageCountsData?.MYSAVEFRUIT
+                                                ? [{ label: 'MYSAVEFRUIT', value: packageCountsData.MYSAVEFRUIT }]
+                                                : []),
+                                        ].map((item) => (
+                                            <li
+                                                key={item.label}
+                                                className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                                            >
+                                                <span className="font-semibold text-slate-700">{item.label}</span>
+                                                <span className="font-bold tabular-nums text-[#168579]">
+                                                    {formatNumber(item.value)} ชิ้น
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
                             <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5">
                                 <h3 className="font-bold text-[#183C43]">จำนวนพัสดุแยกตามขนส่ง</h3>
                                 <div className="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-slate-100 pb-2 text-xs font-medium text-slate-500">

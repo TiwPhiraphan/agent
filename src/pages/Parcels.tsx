@@ -353,7 +353,7 @@ function DateRangePicker({
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={togglePicker}
-                className="mt-1.5 flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white ps-3 pe-4 text-left text-sm text-slate-700 outline-hidden transition hover:border-[#9BCBC3] focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
+                className="mt-1.5 cursor-pointer flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white ps-3 pe-4 text-left text-sm text-slate-700 outline-hidden transition hover:border-[#9BCBC3] focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
             >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-4 shrink-0 text-[#168579]" aria-hidden="true">
                     <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -1102,7 +1102,7 @@ export default function ParcelsPage() {
                             <select
                                 value={draftFilters.expressCode}
                                 onChange={(event) => updateDraft('expressCode', event.target.value)}
-                                className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white ps-3 pe-10 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
+                                className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white ps-3 pe-10 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
                             >
                                 <option value="">ทุกบริษัท</option>
                                 <option value="FLASH">FLASH</option>
@@ -1140,7 +1140,7 @@ export default function ParcelsPage() {
                             <select
                                 value={draftFilters.pkgStatus}
                                 onChange={(event) => updateDraft('pkgStatus', event.target.value)}
-                                className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white ps-3 pe-10 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
+                                className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white ps-3 pe-10 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
                             >
                                 <option value="">ทุกสถานะ</option>
                                 {STATUS_OPTIONS.map((status) => (
@@ -1176,7 +1176,7 @@ export default function ParcelsPage() {
                                 <select
                                     value={draftFilters.pageSize}
                                     onChange={(event) => updateDraft('pageSize', Number(event.target.value))}
-                                    className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white ps-3 pe-10 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
+                                    className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white ps-3 pe-10 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
                                 >
                                     {PAGE_SIZES.map((size) => (
                                         <option key={size} value={size}>{size}</option>
@@ -1272,7 +1272,7 @@ export default function ParcelsPage() {
                                         <th scope="col" className="w-40 min-w-40 px-5 py-3.5">วันที่</th>
                                         <th scope="col" className="w-32.5 min-w-32.5 px-5 py-3.5">ขนส่ง</th>
                                         <th scope="col" className="w-55 min-w-55 px-5 py-3.5">เลขพัสดุ</th>
-                                        <th scope="col" className="w-35 min-w-35 px-5 py-3.5">สถานะออเดอร์</th>
+                                        <th scope="col" className="w-37 min-w-37 px-5 py-3.5">สถานะออเดอร์</th>
                                         <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้ส่ง</th>
                                         <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้รับ</th>
                                     </tr>
@@ -1332,7 +1332,7 @@ export default function ParcelsPage() {
                                                     </p>
                                                 ) : null}
                                             </td>
-                                            <td className="w-35 min-w-35 px-5 py-2">
+                                            <td className="w-37 min-w-37 px-5 py-2">
                                                 <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusStyle(parcel.pkgStatus)}`}>
                                                     {getStatusLabel(parcel.pkgStatus)}
                                                 </span>
