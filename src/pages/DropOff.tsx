@@ -718,13 +718,12 @@ export default function DropOffPage() {
             {/* Status Banner */}
             {banner && (
                 <div
-                    className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-                        banner.type === 'success'
+                    className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${banner.type === 'success'
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                             : banner.type === 'warn'
-                              ? 'border-amber-200 bg-amber-50 text-amber-900'
-                              : 'border-rose-200 bg-rose-50 text-rose-900'
-                    }`}
+                                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                : 'border-rose-200 bg-rose-50 text-rose-900'
+                        }`}
                 >
                     <span>{banner.text}</span>
                     <button
@@ -749,20 +748,18 @@ export default function DropOffPage() {
                             key={tab.id}
                             type="button"
                             onClick={() => setActiveTab(tab.id)}
-                            className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm ${
-                                active
+                            className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm ${active
                                     ? 'border-[#168579] bg-[#168579] text-white shadow-xs'
                                     : 'border-[#DCE9E7] bg-white text-slate-700 hover:border-[#CBE3DF] hover:bg-[#F4F8F7]'
-                            }`}
+                                }`}
                         >
                             <span>{tab.label}</span>
                             {typeof tab.count === 'number' && (
                                 <span
-                                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                                        active
+                                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${active
                                             ? 'bg-white/20 text-white'
                                             : 'bg-[#E5F3F0] text-[#126E65]'
-                                    }`}
+                                        }`}
                                 >
                                     {tab.count}
                                 </span>
@@ -1072,7 +1069,7 @@ export default function DropOffPage() {
                         <>
                             {/* Desktop Table */}
                             <div className="mt-4 hidden overflow-x-auto md:block">
-                                <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+                                <table className="w-full min-w-205 border-collapse text-left text-xs">
                                     <thead>
                                         <tr className="border-b border-[#DCE9E7] bg-[#F4F8F7] text-[11px] font-bold text-[#183C43]">
                                             <th className="w-10 px-3 py-3 text-center">
@@ -1100,9 +1097,8 @@ export default function DropOffPage() {
                                             return (
                                                 <tr
                                                     key={record.id}
-                                                    className={`transition hover:bg-[#F4F8F7]/60 ${
-                                                        checked ? 'bg-[#E5F3F0]/40' : ''
-                                                    }`}
+                                                    className={`transition hover:bg-[#F4F8F7]/60 ${checked ? 'bg-[#E5F3F0]/40' : ''
+                                                        }`}
                                                 >
                                                     <td className="px-3 py-3 text-center">
                                                         <input
@@ -1147,10 +1143,10 @@ export default function DropOffPage() {
                                                     <td className="px-3 py-3 text-slate-600 tabular-nums">
                                                         {record.srcPhone || '—'}
                                                     </td>
-                                                    <td className="max-w-[160px] truncate px-3 py-3 text-slate-800">
+                                                    <td className="max-w-40 truncate px-3 py-3 text-slate-800">
                                                         {record.srcName || '—'}
                                                     </td>
-                                                    <td className="max-w-[160px] truncate px-3 py-3 text-slate-800">
+                                                    <td className="max-w-40 truncate px-3 py-3 text-slate-800">
                                                         {record.dstName || '—'}
                                                     </td>
                                                     <td className="px-3 py-3 text-right">
@@ -1187,11 +1183,10 @@ export default function DropOffPage() {
                                     return (
                                         <div
                                             key={record.id}
-                                            className={`rounded-xl border p-3.5 ${
-                                                checked
+                                            className={`rounded-xl border p-3.5 ${checked
                                                     ? 'border-[#168579] bg-[#E5F3F0]/35'
                                                     : 'border-[#DCE9E7] bg-white'
-                                            }`}
+                                                }`}
                                         >
                                             <div className="flex items-start justify-between gap-2">
                                                 <label className="flex items-center gap-2.5">
@@ -1386,7 +1381,7 @@ export default function DropOffPage() {
                         <>
                             {/* Desktop Table — ordered: เลขพัสดุ, วันที่, แพลตฟอร์ม, เบอร์โทรผู้ส่ง, ผู้ส่ง, ผู้รับ, ประเภทสินค้า, ดำเนินการ */}
                             <div className="mt-4 hidden overflow-x-auto md:block">
-                                <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+                                <table className="w-full min-w-215 border-collapse text-left text-xs">
                                     <thead>
                                         <tr className="border-b border-[#DCE9E7] bg-[#F4F8F7] text-[11px] font-bold text-[#183C43]">
                                             <th className="px-3 py-3">เลขพัสดุ</th>
@@ -1438,19 +1433,18 @@ export default function DropOffPage() {
                                                     <td className="px-3 py-3 text-slate-600 tabular-nums">
                                                         {record.srcPhone || '—'}
                                                     </td>
-                                                    <td className="max-w-[150px] truncate px-3 py-3 text-slate-800">
+                                                    <td className="max-w-37.5 truncate px-3 py-3 text-slate-800">
                                                         {record.srcName || '—'}
                                                     </td>
-                                                    <td className="max-w-[150px] truncate px-3 py-3 text-slate-800">
+                                                    <td className="max-w-37.5 truncate px-3 py-3 text-slate-800">
                                                         {record.dstName || '—'}
                                                     </td>
                                                     <td className="px-3 py-3">
                                                         <span
-                                                            className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                                                                category.isCod
+                                                            className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${category.isCod
                                                                     ? 'border-amber-200 bg-amber-50 text-amber-800'
                                                                     : 'border-slate-200 bg-slate-50 text-slate-700'
-                                                            }`}
+                                                                }`}
                                                         >
                                                             {category.label}
                                                         </span>
