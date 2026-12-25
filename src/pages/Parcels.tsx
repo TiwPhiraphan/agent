@@ -107,6 +107,7 @@ function formatDateTime(value: string | null | undefined): string {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
+        hour12: false,
     }).format(date)
 }
 
@@ -212,6 +213,58 @@ function formatRangeDate(date: string): string {
     return `${day}/${month}/${year}`
 }
 
+const HOURS = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, '0'))
+const MINUTES = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0'))
+
+function Time24Input({
+    label,
+    value,
+    onChange,
+}: {
+    label: string
+    value: string
+    onChange: (value: string) => void
+}) {
+    const [rawHour = '00', rawMinute = '00'] = value.split(':')
+    const hour = HOURS.includes(rawHour) ? rawHour : '00'
+    const minute = MINUTES.includes(rawMinute) ? rawMinute : '00'
+
+    return (
+        <div
+            role="group"
+            aria-label={label}
+            className="flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-1.5 text-xs text-slate-700 focus-within:border-[#168579]"
+        >
+            <select
+                aria-label={`${label} (ชั่วโมง)`}
+                value={hour}
+                onChange={(event) => onChange(`${event.target.value}:${minute}`)}
+                className="cursor-pointer appearance-none bg-transparent px-1 py-1 text-center font-medium tabular-nums outline-hidden"
+            >
+                {HOURS.map((h) => (
+                    <option key={h} value={h}>
+                        {h}
+                    </option>
+                ))}
+            </select>
+            <span className="select-none text-slate-400" aria-hidden="true">:</span>
+            <select
+                aria-label={`${label} (นาที)`}
+                value={minute}
+                onChange={(event) => onChange(`${hour}:${event.target.value}`)}
+                className="cursor-pointer appearance-none bg-transparent px-1 py-1 text-center font-medium tabular-nums outline-hidden"
+            >
+                {MINUTES.map((m) => (
+                    <option key={m} value={m}>
+                        {m}
+                    </option>
+                ))}
+            </select>
+            <span className="select-none ps-0.5 text-[11px] text-slate-400" aria-hidden="true">น.</span>
+        </div>
+    )
+}
+
 function DateRangePicker({
     value,
     onChange,
@@ -258,23 +311,6 @@ function DateRangePicker({
         }
         onChange({ ...value, endDate: date })
         setSelectingEnd(false)
-    }
-
-    function setStartDate(startDate: string) {
-        onChange({
-            ...value,
-            startDate,
-            endDate: value.endDate < startDate ? startDate : value.endDate,
-        })
-        setSelectingEnd(false)
-    }
-
-    function setEndDate(endDate: string) {
-        onChange({
-            ...value,
-            startDate: value.startDate > endDate ? endDate : value.startDate,
-            endDate,
-        })
     }
 
     function renderMonth(month: string, side: 'start' | 'end') {
@@ -374,40 +410,54 @@ function DateRangePicker({
                 >
                     <div className="grid gap-2 border-b border-slate-100 pb-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
                         <div className="flex min-w-0 gap-2">
-                            <input
+                            <button
+                                type="button"
                                 aria-label="วันที่เริ่มต้น"
-                                type="date"
-                                required
-                                value={value.startDate}
-                                onChange={(event) => setStartDate(event.target.value)}
-                                className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 outline-hidden focus:border-[#168579]"
-                            />
-                            <input
-                                aria-label="เวลาเริ่มต้น"
-                                type="time"
-                                required
+                                onClick={() => {
+                                    setSelectingEnd(false)
+                                    setCalendarMonth(startOfMonth(value.startDate))
+                                }}
+                                className={`flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-left text-xs tabular-nums transition ${!selectingEnd
+                                    ? 'border-[#168579] bg-[#F0F8F6] font-semibold text-[#183C43]'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-[#9BCBC3]'
+                                    }`}
+                            >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-3.5 shrink-0 text-[#168579]" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                                    <path strokeLinecap="round" d="M16 3v4M8 3v4M3 10h18" />
+                                </svg>
+                                <span className="truncate">{formatRangeDate(value.startDate)}</span>
+                            </button>
+                            <Time24Input
+                                label="เวลาเริ่มต้น"
                                 value={value.startTime}
-                                onChange={(event) => onChange({ ...value, startTime: event.target.value })}
-                                className="h-9 w-24 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 outline-hidden focus:border-[#168579]"
+                                onChange={(startTime) => onChange({ ...value, startTime })}
                             />
                         </div>
                         <span className="hidden text-center text-xs text-slate-400 sm:block">ถึง</span>
                         <div className="flex min-w-0 gap-2">
-                            <input
+                            <button
+                                type="button"
                                 aria-label="วันที่สิ้นสุด"
-                                type="date"
-                                required
-                                value={value.endDate}
-                                onChange={(event) => setEndDate(event.target.value)}
-                                className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 outline-hidden focus:border-[#168579]"
-                            />
-                            <input
-                                aria-label="เวลาสิ้นสุด"
-                                type="time"
-                                required
+                                onClick={() => {
+                                    setSelectingEnd(true)
+                                    setCalendarMonth(startOfMonth(value.endDate))
+                                }}
+                                className={`flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-left text-xs tabular-nums transition ${selectingEnd
+                                    ? 'border-[#168579] bg-[#F0F8F6] font-semibold text-[#183C43]'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-[#9BCBC3]'
+                                    }`}
+                            >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="size-3.5 shrink-0 text-[#168579]" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                                    <path strokeLinecap="round" d="M16 3v4M8 3v4M3 10h18" />
+                                </svg>
+                                <span className="truncate">{formatRangeDate(value.endDate)}</span>
+                            </button>
+                            <Time24Input
+                                label="เวลาสิ้นสุด"
                                 value={value.endTime}
-                                onChange={(event) => onChange({ ...value, endTime: event.target.value })}
-                                className="h-9 w-24 rounded-lg border border-slate-200 px-2 text-xs text-slate-700 outline-hidden focus:border-[#168579]"
+                                onChange={(endTime) => onChange({ ...value, endTime })}
                             />
                         </div>
                     </div>

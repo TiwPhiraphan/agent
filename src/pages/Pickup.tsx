@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react'
 import session from '../../lib/session'
+import { DatePicker } from '../components/DatePicker'
 import { useInfo } from '../hooks/useInfo'
 import type {
     Payload as MySavePickupAnalysisPayload,
@@ -529,15 +530,18 @@ export default function PickupPage() {
                         <h3 className="text-base font-bold text-[#183C43]">สรุปยอดรอเข้ารับประจำวัน</h3>
                         <p className="text-xs text-slate-500">เลือกวันที่เพื่อดูจำนวนพัสดุแยกตามขนส่งและสถานะการแจ้งเข้ารับ</p>
                     </div>
-                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                         <span>วันที่</span>
-                        <input
-                            type="date"
-                            value={analysisDate}
-                            onChange={(event) => setAnalysisDate(event.target.value)}
-                            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
-                        />
-                    </label>
+                        <div className="w-40">
+                            <DatePicker
+                                value={analysisDate}
+                                onChange={setAnalysisDate}
+                                ariaLabel="วันที่สรุปยอดรอเข้ารับ"
+                                align="right"
+                                className="h-9 rounded-lg border-slate-200 bg-white px-3 text-sm font-normal text-slate-700"
+                            />
+                        </div>
+                    </div>
                 </div>
 
                 {analysisError ? (
@@ -672,24 +676,32 @@ export default function PickupPage() {
                                 ))}
                             </select>
                         </label>
-                        <label className="text-xs font-semibold text-slate-600">
-                            วันที่เริ่มต้น (ไม่บังคับ)
-                            <input
-                                type="date"
-                                value={draftFilters.startDate}
-                                onChange={(event) => setDraftFilters((curr) => ({ ...curr, startDate: event.target.value }))}
-                                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
-                            />
-                        </label>
-                        <label className="text-xs font-semibold text-slate-600">
-                            วันที่สิ้นสุด (ไม่บังคับ)
-                            <input
-                                type="date"
-                                value={draftFilters.endDate}
-                                onChange={(event) => setDraftFilters((curr) => ({ ...curr, endDate: event.target.value }))}
-                                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
-                            />
-                        </label>
+                        <div className="text-xs font-semibold text-slate-600">
+                            <span>วันที่เริ่มต้น (ไม่บังคับ)</span>
+                            <div className="mt-1.5">
+                                <DatePicker
+                                    value={draftFilters.startDate}
+                                    onChange={(startDate) => setDraftFilters((curr) => ({ ...curr, startDate }))}
+                                    placeholder="เลือกวันที่เริ่มต้น"
+                                    ariaLabel="วันที่เริ่มต้น"
+                                    clearable
+                                    className="h-10 rounded-lg border-slate-200 bg-white px-3 text-sm font-normal text-slate-800"
+                                />
+                            </div>
+                        </div>
+                        <div className="text-xs font-semibold text-slate-600">
+                            <span>วันที่สิ้นสุด (ไม่บังคับ)</span>
+                            <div className="mt-1.5">
+                                <DatePicker
+                                    value={draftFilters.endDate}
+                                    onChange={(endDate) => setDraftFilters((curr) => ({ ...curr, endDate }))}
+                                    placeholder="เลือกวันที่สิ้นสุด"
+                                    ariaLabel="วันที่สิ้นสุด"
+                                    clearable
+                                    className="h-10 rounded-lg border-slate-200 bg-white px-3 text-sm font-normal text-slate-800"
+                                />
+                            </div>
+                        </div>
                         <label className="text-xs font-semibold text-slate-600">
                             แสดงต่อหน้า
                             <select

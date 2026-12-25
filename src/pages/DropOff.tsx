@@ -8,6 +8,7 @@ import {
     type SubmitEvent,
 } from 'react'
 import session from '../../lib/session'
+import { DatePicker } from '../components/DatePicker'
 import QrScannerModal from '../components/QrScannerModal'
 import type {
     DropOffOrder,
@@ -1304,23 +1305,25 @@ export default function DropOffPage() {
                                 placeholder="ชื่อผู้รับ"
                                 className="rounded-xl border border-[#DCE9E7] bg-[#F4F8F7] px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#168579] focus:bg-white focus:outline-none"
                             />
-                            <input
-                                type="date"
+                            <DatePicker
                                 value={courierFilters.startDate}
-                                onChange={(e) =>
-                                    setCourierFilters((f) => ({ ...f, startDate: e.target.value }))
+                                onChange={(startDate) =>
+                                    setCourierFilters((f) => ({ ...f, startDate }))
                                 }
-                                aria-label="วันที่เริ่มต้น"
-                                className="rounded-xl border border-[#DCE9E7] bg-[#F4F8F7] px-3 py-2 text-xs text-slate-800 focus:border-[#168579] focus:bg-white focus:outline-none"
+                                placeholder="วันที่เริ่มต้น"
+                                ariaLabel="วันที่เริ่มต้น"
+                                clearable
+                                className="h-9 rounded-xl border-[#DCE9E7] bg-[#F4F8F7] px-3 text-xs text-slate-800"
                             />
-                            <input
-                                type="date"
+                            <DatePicker
                                 value={courierFilters.endDate}
-                                onChange={(e) =>
-                                    setCourierFilters((f) => ({ ...f, endDate: e.target.value }))
+                                onChange={(endDate) =>
+                                    setCourierFilters((f) => ({ ...f, endDate }))
                                 }
-                                aria-label="วันที่สิ้นสุด"
-                                className="rounded-xl border border-[#DCE9E7] bg-[#F4F8F7] px-3 py-2 text-xs text-slate-800 focus:border-[#168579] focus:bg-white focus:outline-none"
+                                placeholder="วันที่สิ้นสุด"
+                                ariaLabel="วันที่สิ้นสุด"
+                                clearable
+                                className="h-9 rounded-xl border-[#DCE9E7] bg-[#F4F8F7] px-3 text-xs text-slate-800"
                             />
                             <div className="flex items-center gap-2">
                                 <select
