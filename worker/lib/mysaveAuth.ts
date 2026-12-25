@@ -2,12 +2,23 @@ import type { Context } from 'hono'
 import { deleteCookie, setCookie } from 'hono/cookie'
 import session from '../../lib/session'
 import { sign } from './token'
-import type { Environment } from '../types/bindings'
+import type { D1Database, Environment } from '../types/bindings'
 import type { Payload as LoginPayload, Result as LoginResult } from '../types/mysave/login'
+import type { Result as InfoResult } from '../types/mysave/info'
 
 const MYSAVE_LOGIN_URL = 'https://api.mysave.co/express_v2/agent/login'
+const MYSAVE_INFO_URL = 'https://api.mysave.co/express_v2/agent/getAgentInfo'
 // 400 days (maximum persistent cookie lifetime allowed by modern browsers)
 export const SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 400
+
+type MysaveTokenRow = {
+    phone: string
+    token: string
+    agent_id: string | null
+    updated_at: number
+}
+
+const inFlightRefreshes = new Map<string, Promise<{ token: string; agentId: string } | null>>()
 
 export function getBaseCookieOptions(ctx: Context<Environment>) {
     const isHttps =
@@ -46,19 +57,152 @@ export async function loginToMysave(
     }
 }
 
+export async function getMysaveTokenFromDb(
+    db: D1Database,
+    phone: string,
+): Promise<{ token: string; agentId: string } | null> {
+    const row = await db
+        .prepare('SELECT token, agent_id FROM mysave_tokens WHERE phone = ? LIMIT 1')
+        .bind(phone)
+        .first<Pick<MysaveTokenRow, 'token' | 'agent_id'>>()
+    if (!row?.token) return null
+    return {
+        token: row.token,
+        agentId: row.agent_id ?? '',
+    }
+}
+
+export async function saveMysaveTokenToDb(
+    db: D1Database,
+    phone: string,
+    token: string,
+    agentId?: string | null,
+): Promise<void> {
+    const now = Date.now()
+    await db
+        .prepare(
+            `INSERT INTO mysave_tokens (phone, token, agent_id, updated_at)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(phone) DO UPDATE SET
+               token = excluded.token,
+               agent_id = COALESCE(excluded.agent_id, mysave_tokens.agent_id),
+               updated_at = excluded.updated_at`,
+        )
+        .bind(phone, token, agentId ?? null, now)
+        .run()
+}
+
+export async function refreshMysaveToken(
+    ctx: Context<Environment>,
+): Promise<{ token: string; agentId: string } | null> {
+    const { MYSAVE_ACCESS_PHONE, DB } = ctx.env
+    if (!MYSAVE_ACCESS_PHONE || !DB) return null
+
+    let pending = inFlightRefreshes.get(MYSAVE_ACCESS_PHONE)
+    if (!pending) {
+        pending = (async () => {
+            const loginResult = await loginToMysave(MYSAVE_ACCESS_PHONE)
+            if (!loginResult.ok) return null
+            await saveMysaveTokenToDb(
+                DB,
+                MYSAVE_ACCESS_PHONE,
+                loginResult.token,
+                loginResult.agentId,
+            )
+            return {
+                token: loginResult.token,
+                agentId: loginResult.agentId ?? '',
+            }
+        })().finally(() => {
+            inFlightRefreshes.delete(MYSAVE_ACCESS_PHONE)
+        })
+        inFlightRefreshes.set(MYSAVE_ACCESS_PHONE, pending)
+    }
+
+    const refreshed = await pending
+    if (!refreshed) return null
+
+    ctx.set('token', refreshed.token)
+    if (refreshed.agentId) {
+        ctx.set('agentId', refreshed.agentId)
+    }
+    return refreshed
+}
+
+export async function ensureMysaveToken(
+    ctx: Context<Environment>,
+): Promise<{ token: string; agentId: string } | null> {
+    const { MYSAVE_ACCESS_PHONE, DB } = ctx.env
+    if (!MYSAVE_ACCESS_PHONE || !DB) return null
+
+    const existing = await getMysaveTokenFromDb(DB, MYSAVE_ACCESS_PHONE)
+    if (existing) {
+        ctx.set('token', existing.token)
+        ctx.set('agentId', existing.agentId)
+        return existing
+    }
+    return refreshMysaveToken(ctx)
+}
+
+export type MysaveTokenCheckResult =
+    | { ok: true; refreshed: boolean }
+    | { ok: false; code: 500 | 502; msg: string }
+
+export async function verifyAndRefreshMysaveToken(
+    ctx: Context<Environment>,
+): Promise<MysaveTokenCheckResult> {
+    const { MYSAVE_ACCESS_PHONE, DB } = ctx.env
+    if (!MYSAVE_ACCESS_PHONE || !DB) {
+        return { ok: false, code: 500, msg: 'Server not configured.' }
+    }
+
+    const existing = await getMysaveTokenFromDb(DB, MYSAVE_ACCESS_PHONE)
+    if (!existing) {
+        const refreshed = await refreshMysaveToken(ctx)
+        if (!refreshed) {
+            return { ok: false, code: 500, msg: 'Failed to login mysave.' }
+        }
+        return { ok: true, refreshed: true }
+    }
+
+    const sess = new session.init(existing.token)
+    const probe = await sess.fetch<undefined, InfoResult>(
+        'GET',
+        MYSAVE_INFO_URL,
+        undefined,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+
+    if (probe.code === 200 && probe.data) {
+        return { ok: true, refreshed: false }
+    }
+
+    if (probe.code === 401) {
+        const refreshed = await refreshMysaveToken(ctx)
+        if (!refreshed) {
+            return { ok: false, code: 500, msg: 'Failed to refresh mysave token.' }
+        }
+        return { ok: true, refreshed: true }
+    }
+
+    return {
+        ok: false,
+        code: 502,
+        msg: probe.msg || 'Failed to verify mysave token.',
+    }
+}
+
 export async function setPersistentSessionCookie(
     ctx: Context<Environment>,
+    userId: number,
     username: string,
-    mysaveToken: string,
-    agentId?: string,
 ): Promise<void> {
     const { SESSION_SECRET, SESSION_NAME } = ctx.env
     const token = await sign(
         {
+            userId,
             username,
             created_at: Date.now().toString(),
-            token: mysaveToken,
-            ...(agentId ? { agentId } : {}),
         },
         SESSION_SECRET,
     )

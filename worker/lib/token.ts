@@ -25,10 +25,9 @@ function importKey(secret: string) {
 }
 
 export type TokenPayload = {
-    token: string
+    userId: number
     username: string
     created_at: string
-    agentId?: string
 }
 
 export async function safeEqual(a: string, b: string): Promise<boolean> {

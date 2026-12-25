@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import session, { type HttpMethod, type ServerTarget, type SessionFailure } from '../../lib/session'
-import { loginToMysave, setPersistentSessionCookie } from '../lib/mysaveAuth'
+import { refreshMysaveToken } from '../lib/mysaveAuth'
 import withAuth from '../lib/withAuth'
 import { type Environment } from '../types/bindings'
 import type { Result as InfoResult } from '../types/mysave/info'
@@ -55,22 +55,6 @@ function isValidDateTime(value: unknown): value is string {
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === match[1]
 }
 
-async function refreshMysaveToken(ctx: Context<Environment>): Promise<string | null> {
-    const { MYSAVE_ACCESS_PHONE, ADMIN_USERNAME, SESSION_SECRET, SESSION_NAME } = ctx.env
-    if (!MYSAVE_ACCESS_PHONE || !ADMIN_USERNAME || !SESSION_SECRET || !SESSION_NAME) {
-        return null
-    }
-    const loginResult = await loginToMysave(MYSAVE_ACCESS_PHONE)
-    if (!loginResult.ok) return null
-
-    ctx.set('token', loginResult.token)
-    if (loginResult.agentId) {
-        ctx.set('agentId', loginResult.agentId)
-    }
-    await setPersistentSessionCookie(ctx, ADMIN_USERNAME, loginResult.token, loginResult.agentId)
-    return loginResult.token
-}
-
 async function fetchMysave<Req = unknown, Res extends { code: number; msg: string; data: unknown } = { code: number; msg: string; data: unknown }>(
     ctx: Context<Environment>,
     method: HttpMethod,
@@ -81,9 +65,9 @@ async function fetchMysave<Req = unknown, Res extends { code: number; msg: strin
     const sess = new session.init(ctx.get('token'))
     const result = await sess.fetch<Req, Res>(method, url, payload, options)
     if (result.code === 401) {
-        const freshToken = await refreshMysaveToken(ctx)
-        if (freshToken) {
-            const retrySess = new session.init(freshToken)
+        const refreshed = await refreshMysaveToken(ctx)
+        if (refreshed) {
+            const retrySess = new session.init(refreshed.token)
             return retrySess.fetch<Req, Res>(method, url, payload, options)
         }
     }
@@ -560,9 +544,9 @@ mysave.get('/recharge-qr', async (ctx) => {
         let contentType = response.headers.get('content-type') ?? ''
 
         if (response.status === 401) {
-            const freshToken = await refreshMysaveToken(ctx)
-            if (freshToken) {
-                response = await requestQr(freshToken)
+            const refreshed = await refreshMysaveToken(ctx)
+            if (refreshed) {
+                response = await requestQr(refreshed.token)
                 contentType = response.headers.get('content-type') ?? ''
             }
         }

@@ -45,7 +45,10 @@
 │   └── session.ts             # Shared HTTP client wrapper (session.init) for browser & Worker
 ├── public/                    # Static icons (favicon.ico, apple-touch-icon.png, android-chrome-*.png)
 ├── sql/
+│   ├── schema.d1.sql          # Cloudflare D1 schema (users, mysave_tokens)
 │   └── schema.postgres.sql    # Supabase PostgreSQL schema, RPC (get_shipping_report), Realtime & RLS
+├── scripts/
+│   └── seed-user.ts           # CLI script to hash password (PBKDF2) & upsert user into D1
 ├── src/                       # React SPA frontend
 │   ├── main.tsx               # React root mount
 │   ├── router.tsx             # React Router v8 routes & session auth loaders
@@ -73,9 +76,10 @@
 └── worker/                    # Hono Cloudflare Worker API (/api/*)
     ├── index.ts               # Hono app entrypoint mounting /auth, /mysave, /reports
     ├── lib/
-    │   ├── mysaveAuth.ts      # Persistent cookie helpers (400-day Max-Age) & Mysave login/token refresh
+    │   ├── mysaveAuth.ts      # Persistent cookie helpers (400-day Max-Age) & D1-backed Mysave token store/refresh
+    │   ├── password.ts        # PBKDF2-SHA256 password hashing & constant-time verification
     │   ├── token.ts           # HMAC-SHA256 cookie token sign/verify & constant-time safeEqual
-    │   └── withAuth.ts        # Session authentication middleware & authenticateSession helper
+    │   └── withAuth.ts        # Session authentication middleware (D1 user + Mysave token lookup)
     ├── routes/
     │   ├── auth.ts            # /api/auth/* routes (check-session, login, logout)
     │   ├── mysave.ts          # /api/mysave/* proxy routes to Mysave Express v2 API
@@ -107,8 +111,7 @@ Defined in `cloudflare.config.ts` and typed in `worker/types/bindings.ts`:
 
 | Binding / Env Var | Kind | Purpose |
 | --- | --- | --- |
-| `ADMIN_USERNAME` | Secret | Portal login username (verified via `safeEqual`) |
-| `ADMIN_PASSWORD` | Secret | Portal login password (verified via `safeEqual`) |
+| `DB` | D1 (`agent-db`, `897cdbb3-bcec-4492-a097-76c679aa691a`, `dev.remote: true`) | Portal `users` (PBKDF2 password hashes) and shared `mysave_tokens` |
 | `MYSAVE_ACCESS_PHONE` | Secret | Phone number used to log in to Mysave API (`password` = last 6 digits) |
 | `SESSION_SECRET` | Secret | HMAC-SHA256 signing key for session cookie tokens |
 | `SESSION_NAME` | Text (`session-token`) | HttpOnly cookie name |
@@ -132,14 +135,16 @@ Defined in `cloudflare.config.ts` and typed in `worker/types/bindings.ts`:
 - Normalizes HTTP/network failures into `SessionFailure` (`{ code, msg, data: null }`).
 
 ### 4.2 Authentication & Session Management
-- **Session Signing (`worker/lib/token.ts`)**: Signs `TokenPayload` (`{ token, username, created_at, agentId? }`) as `<base64url(payload)>.<base64url(hmac)>` using Web Crypto HMAC-SHA256. Provides `safeEqual` (SHA-256 + XOR constant-time comparison).
-- **Persistent Session & Mysave Auth (`worker/lib/mysaveAuth.ts`)**: Sets `HttpOnly`, `SameSite=Lax` (`Secure` on HTTPS) session cookies with `Max-Age` of **400 days** (`SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 400`, maximum browser-allowed persistence) so sessions survive browser restarts. Also provides `loginToMysave` and `clearSessionCookie`.
-- **Automatic Upstream Token Refresh (`worker/routes/mysave.ts`)**: `fetchMysave` (and `/recharge-qr`) automatically catches `401` responses from the Mysave API, re-authenticates via `MYSAVE_ACCESS_PHONE`, re-signs and renews the 400-day session cookie, and retries the request transparently.
-- **Middleware (`worker/lib/withAuth.ts`)**: `authenticateSession` reads the `SESSION_NAME` cookie, verifies signature, and checks `session.username === ADMIN_USERNAME`. Default middleware sets `ctx.set('token', ...)` and `ctx.set('agentId', ...)`.
+- **Password Hashing (`worker/lib/password.ts`)**: Hashes and verifies portal user passwords using Web Crypto PBKDF2-SHA256 (100,000 iterations, random 16-byte salt, constant-time comparison).
+- **Session Signing (`worker/lib/token.ts`)**: Signs `TokenPayload` (`{ userId, username, created_at }`) as `<base64url(payload)>.<base64url(hmac)>` using Web Crypto HMAC-SHA256. Provides `safeEqual` (SHA-256 + XOR constant-time comparison).
+- **D1-Backed Mysave Token & Persistent Session (`worker/lib/mysaveAuth.ts`)**: Sets `HttpOnly`, `SameSite=Lax` (`Secure` on HTTPS) session cookies with `Max-Age` of **400 days** (`SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 400`). Stores and shares the single active Mysave token per `MYSAVE_ACCESS_PHONE` in D1 (`mysave_tokens` table) so multiple portal sessions do not overwrite each other's Mysave token. `refreshMysaveToken` coalesces concurrent refresh calls per isolate and upserts the new token to D1.
+- **Automatic Upstream Token Refresh (`worker/routes/mysave.ts`)**: `fetchMysave` (and `/recharge-qr`) automatically catches `401` responses from the Mysave API, refreshes the shared token in D1 via `refreshMysaveToken`, and retries the request transparently.
+- **Middleware (`worker/lib/withAuth.ts`)**: `authenticateSession` reads the `SESSION_NAME` cookie, verifies signature, and checks the user in D1 `users` (`id`, `username`, `is_active = 1`). Default middleware loads the shared Mysave token from D1 (`ensureMysaveToken`) and sets `ctx.set('userId', ...)`, `ctx.set('username', ...)`, `ctx.set('token', ...)`, and `ctx.set('agentId', ...)`.
 - **Auth Routes (`worker/routes/auth.ts`)**:
-  - `POST /api/auth/login`: Validates `ADMIN_USERNAME`/`ADMIN_PASSWORD`, authenticates with `https://api.mysave.co/express_v2/agent/login` using `MYSAVE_ACCESS_PHONE`, and sets the persistent 400-day session cookie.
-  - `POST /api/auth/check-session`: Validates current cookie via `authenticateSession`.
-  - `POST /api/auth/logout`: Clears session cookie.
+  - `POST /api/auth/login`: Validates `username` & `password` against D1 `users` (`password_hash`), ensures a shared Mysave token exists in D1 `mysave_tokens` (logging in to Mysave only if not already stored), and sets the persistent 400-day session cookie.
+  - `POST /api/auth/check-session`: Validates current cookie and D1 user via `authenticateSession`.
+  - `POST /api/auth/check-token`: Requires an active portal session (`authenticateSession`), probes Mysave (`getAgentInfo`) with the D1 token, and immediately refreshes + updates D1 via `refreshMysaveToken` if Mysave returns `401` (overwritten by the main Mysave system).
+  - `POST /api/auth/logout`: Clears session cookie (leaves shared Mysave token in D1 intact for other active sessions).
 - **Frontend Route Guards (`src/router.tsx`) & Shell (`src/layouts/AppLayout.tsx`)**:
   - `requireAuthLoader` checks `/api/auth/check-session`; redirects to `/login` and clears `infoStore` if unauthenticated, otherwise pre-fetches `infoStore.fetch()`.
   - `guestOnlyLoader` redirects authenticated users from `/login` to `/`.
