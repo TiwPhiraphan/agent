@@ -4,6 +4,7 @@ import { refreshMysaveToken } from '../lib/mysaveAuth'
 import withAuth from '../lib/withAuth'
 import { type Environment } from '../types/bindings'
 import type { Result as InfoResult } from '../types/mysave/info'
+import type { Result as CashcounterAnalysisResult } from '../types/mysave/cashcounter-analysis'
 import type {
     Payload as PackageListPayload,
     Result as PackageListResult,
@@ -128,6 +129,17 @@ mysave.get('/info', async (ctx) => {
         { signal: AbortSignal.timeout(15_000) },
     )
     return forwardJsonResult(ctx, result, 'Failed to get agent info.')
+})
+
+mysave.get('/cashcounter-analysis', async (ctx) => {
+    const result = await fetchMysave<undefined, CashcounterAnalysisResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/cashcounter/queryAnalysis`,
+        undefined,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดข้อมูลวิเคราะห์จาก Mysave ได้')
 })
 
 mysave.post('/package-list', async (ctx) => {
