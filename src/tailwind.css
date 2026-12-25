@@ -17,3 +17,13 @@
   --shadow-cta: 0 12px 24px -8px rgb(42 55 229 / 0.55);
   --shadow-sheet: 0 -12px 30px rgb(15 23 42 / 0.08);
 }
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
