@@ -52,6 +52,7 @@ function TopUpDialog({ onClose }: { onClose: () => void }) {
 
     const [step, setStep] = useState<ModalStep>('select')
     const [amountInput, setAmountInput] = useState('100')
+    const [couponId, setCouponId] = useState('')
     const [amountError, setAmountError] = useState<string | null>(null)
 
     const [qrUrl, setQrUrl] = useState<string | null>(null)
@@ -309,6 +310,10 @@ function TopUpDialog({ onClose }: { onClose: () => void }) {
 
         try {
             const params = new URLSearchParams({ amount: String(targetAmount) })
+            const trimmedCoupon = couponId.trim()
+            if (trimmedCoupon) {
+                params.set('couponId', trimmedCoupon)
+            }
             const response = await fetch(`/api/mysave/recharge-qr?${params.toString()}`, {
                 method: 'GET',
                 credentials: 'include',
@@ -463,6 +468,26 @@ function TopUpDialog({ onClose }: { onClose: () => void }) {
                                         {amountError}
                                     </p>
                                 ) : null}
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="topup-coupon-id"
+                                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                                >
+                                    รหัสคูปอง (ถ้ามี)
+                                </label>
+                                <input
+                                    id="topup-coupon-id"
+                                    type="text"
+                                    value={couponId}
+                                    onChange={(event) => {
+                                        setCouponId(event.target.value)
+                                        setQrError(null)
+                                    }}
+                                    placeholder="กรอกรหัสคูปอง (ถ้ามี)"
+                                    className="h-11 w-full rounded-xl border border-slate-200 bg-surface-input px-3.5 text-sm text-slate-900 placeholder:text-slate-400 outline-hidden transition focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-600/15"
+                                />
                             </div>
 
                             {qrError ? (

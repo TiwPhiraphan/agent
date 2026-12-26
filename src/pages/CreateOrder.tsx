@@ -90,6 +90,90 @@ const EMPTY_RECEIVER: AddressFormState = {
 
 const ALLOWED_STEP4_CARRIERS = new Set(['FLASH', 'FLASHFRUIT', 'THAIPOST', 'KEX', 'KERRY'])
 
+const STEP4_COLS_STORAGE_KEY = 'create-order:step4-visible-cols'
+
+const DEFAULT_VISIBLE_COLS = {
+    carrier: true,
+    shopPrice: true,
+    price: true,
+    profit: true,
+    duration: true,
+    cost: true,
+    terms: true,
+}
+
+type VisibleColsState = typeof DEFAULT_VISIBLE_COLS
+
+function loadVisibleCols(): VisibleColsState {
+    try {
+        const raw = localStorage.getItem(STEP4_COLS_STORAGE_KEY)
+        if (!raw) return DEFAULT_VISIBLE_COLS
+        const parsed = JSON.parse(raw) as Partial<VisibleColsState>
+        return {
+            carrier: parsed.carrier ?? DEFAULT_VISIBLE_COLS.carrier,
+            shopPrice: parsed.shopPrice ?? DEFAULT_VISIBLE_COLS.shopPrice,
+            price: parsed.price ?? DEFAULT_VISIBLE_COLS.price,
+            profit: parsed.profit ?? DEFAULT_VISIBLE_COLS.profit,
+            duration: parsed.duration ?? DEFAULT_VISIBLE_COLS.duration,
+            cost: parsed.cost ?? DEFAULT_VISIBLE_COLS.cost,
+            terms: parsed.terms ?? DEFAULT_VISIBLE_COLS.terms,
+        }
+    } catch {
+        return DEFAULT_VISIBLE_COLS
+    }
+}
+
+const CATCHER_COLS_STORAGE_KEY = 'create-order:catcher-visible-cols'
+
+const DEFAULT_CATCHER_VISIBLE_COLS = {
+    carrier: true,
+    tracking: true,
+    shopPrice: true,
+    price: true,
+    cost: false,
+    profit: false,
+    codAmount: false,
+    insuranceAmount: false,
+    payStatus: true,
+    printStatus: true,
+    weight: true,
+    size: true,
+    receiver: true,
+    receiverAddress: true,
+    parcelDesc: false,
+    createTime: false,
+}
+
+type CatcherVisibleColsState = typeof DEFAULT_CATCHER_VISIBLE_COLS
+
+function loadCatcherVisibleCols(): CatcherVisibleColsState {
+    try {
+        const raw = localStorage.getItem(CATCHER_COLS_STORAGE_KEY)
+        if (!raw) return DEFAULT_CATCHER_VISIBLE_COLS
+        const parsed = JSON.parse(raw) as Partial<CatcherVisibleColsState>
+        return {
+            carrier: parsed.carrier ?? DEFAULT_CATCHER_VISIBLE_COLS.carrier,
+            tracking: parsed.tracking ?? DEFAULT_CATCHER_VISIBLE_COLS.tracking,
+            shopPrice: parsed.shopPrice ?? DEFAULT_CATCHER_VISIBLE_COLS.shopPrice,
+            price: parsed.price ?? DEFAULT_CATCHER_VISIBLE_COLS.price,
+            cost: parsed.cost ?? DEFAULT_CATCHER_VISIBLE_COLS.cost,
+            profit: parsed.profit ?? DEFAULT_CATCHER_VISIBLE_COLS.profit,
+            codAmount: parsed.codAmount ?? DEFAULT_CATCHER_VISIBLE_COLS.codAmount,
+            insuranceAmount: parsed.insuranceAmount ?? DEFAULT_CATCHER_VISIBLE_COLS.insuranceAmount,
+            payStatus: parsed.payStatus ?? DEFAULT_CATCHER_VISIBLE_COLS.payStatus,
+            printStatus: parsed.printStatus ?? DEFAULT_CATCHER_VISIBLE_COLS.printStatus,
+            weight: parsed.weight ?? DEFAULT_CATCHER_VISIBLE_COLS.weight,
+            size: parsed.size ?? DEFAULT_CATCHER_VISIBLE_COLS.size,
+            receiver: parsed.receiver ?? DEFAULT_CATCHER_VISIBLE_COLS.receiver,
+            receiverAddress: parsed.receiverAddress ?? DEFAULT_CATCHER_VISIBLE_COLS.receiverAddress,
+            parcelDesc: parsed.parcelDesc ?? DEFAULT_CATCHER_VISIBLE_COLS.parcelDesc,
+            createTime: parsed.createTime ?? DEFAULT_CATCHER_VISIBLE_COLS.createTime,
+        }
+    } catch {
+        return DEFAULT_CATCHER_VISIBLE_COLS
+    }
+}
+
 function ActionIcon({
     label,
     onClick,
@@ -239,7 +323,7 @@ function RegionAutocomplete({
                     setOpen(true)
                 }}
                 placeholder={placeholder}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#168579] disabled:bg-slate-100 disabled:text-slate-500"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-[#168579] disabled:bg-slate-100 disabled:text-slate-500"
             />
             {open && !disabled && query.trim().length >= 2 && query.trim() !== valueLabel && (
                 <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
@@ -335,16 +419,52 @@ export default function CreateOrderPage() {
     // Step 4: Calculate price
     const [calculating, setCalculating] = useState(false)
     const [freightList, setFreightList] = useState<FreightOption[]>([])
+    const [calculatedInputKey, setCalculatedInputKey] = useState<string>('')
     const [addingExpressCode, setAddingExpressCode] = useState<string | null>(null)
-    const [visibleCols, setVisibleCols] = useState({
-        carrier: true,
-        shopPrice: true,
-        price: true,
-        profit: true,
-        duration: true,
-        cost: true,
-        terms: true,
-    })
+    const [visibleCols, setVisibleCols] = useState<VisibleColsState>(() => loadVisibleCols())
+    const [colDropdownOpen, setColDropdownOpen] = useState(false)
+    const [colDropUp, setColDropUp] = useState(false)
+    const colDropdownRef = useRef<HTMLDivElement>(null)
+    const [catcherVisibleCols, setCatcherVisibleCols] = useState<CatcherVisibleColsState>(() =>
+        loadCatcherVisibleCols(),
+    )
+    const [catcherColDropdownOpen, setCatcherColDropdownOpen] = useState(false)
+    const [catcherColDropUp, setCatcherColDropUp] = useState(false)
+    const catcherColDropdownRef = useRef<HTMLDivElement>(null)
+
+    const step4InputKey = useMemo(
+        () =>
+            JSON.stringify({
+                receiver,
+                parcelCategory,
+                width,
+                length,
+                height,
+                weight,
+                codAmount,
+                parcelDesc,
+                hasInsurance,
+                parcelPrice,
+                isSpeed,
+                acceptSpeedTerms,
+            }),
+        [
+            receiver,
+            parcelCategory,
+            width,
+            length,
+            height,
+            weight,
+            codAmount,
+            parcelDesc,
+            hasInsurance,
+            parcelPrice,
+            isSpeed,
+            acceptSpeedTerms,
+        ],
+    )
+
+    const activeFreightList = calculatedInputKey === step4InputKey ? freightList : []
 
     // Modals & notifications
     const [boxModalOpen, setBoxModalOpen] = useState(false)
@@ -404,7 +524,7 @@ export default function CreateOrderPage() {
             if (row) observer.observe(row)
         })
         return () => observer.disconnect()
-    }, [catcherOrders])
+    }, [catcherOrders, catcherVisibleCols])
 
     const showToast = useCallback((type: 'success' | 'error', text: string) => {
         setToast({ type, text })
@@ -416,6 +536,22 @@ export default function CreateOrderPage() {
         return () => clearTimeout(t)
     }, [toast])
 
+    useEffect(() => {
+        try {
+            localStorage.setItem(STEP4_COLS_STORAGE_KEY, JSON.stringify(visibleCols))
+        } catch {
+            // ignore storage errors
+        }
+    }, [visibleCols])
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(CATCHER_COLS_STORAGE_KEY, JSON.stringify(catcherVisibleCols))
+        } catch {
+            // ignore storage errors
+        }
+    }, [catcherVisibleCols])
+
     // Close dropdowns on outside click
     useEffect(() => {
         const handler = (e: MouseEvent) => {
@@ -424,6 +560,12 @@ export default function CreateOrderPage() {
             }
             if (recBoxRef.current && !recBoxRef.current.contains(e.target as Node)) {
                 setRecDropdownOpen(false)
+            }
+            if (colDropdownRef.current && !colDropdownRef.current.contains(e.target as Node)) {
+                setColDropdownOpen(false)
+            }
+            if (catcherColDropdownRef.current && !catcherColDropdownRef.current.contains(e.target as Node)) {
+                setCatcherColDropdownOpen(false)
             }
         }
         document.addEventListener('mousedown', handler)
@@ -825,6 +967,7 @@ export default function CreateOrderPage() {
             showToast('error', err)
             return
         }
+        const requestKey = step4InputKey
         setCalculating(true)
         try {
             const res = await fetch('/api/mysave/freight/query', {
@@ -866,6 +1009,7 @@ export default function CreateOrderPage() {
                     ALLOWED_STEP4_CARRIERS.has((f.expressCode ?? '').trim().toUpperCase()),
                 )
                 setFreightList(filtered)
+                setCalculatedInputKey(requestKey)
                 if (filtered.length === 0) {
                     showToast('error', 'ไม่พบขนส่งที่รองรับเส้นทาง/เงื่อนไขนี้')
                 }
@@ -1290,7 +1434,7 @@ export default function CreateOrderPage() {
         counterPrice?.userTotalFee ?? catcherOrders.reduce((sum, o) => sum + Number(o.userPayFee || 0), 0)
 
     return (
-        <div className="mx-auto max-w-7xl select-none space-y-5 pb-12">
+        <div className="mx-auto max-w-7xl select-none space-y-5">
             {/* Toast */}
             {toast && (
                 <div
@@ -1308,95 +1452,132 @@ export default function CreateOrderPage() {
                 </div>
             )}
 
-            {/* STEP 1 & STEP 2 */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                {/* STEP 1: Sender */}
-                <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5 shadow-xs">
-                    <div className="mb-4 flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#168579] text-xs font-bold text-white">
-                                1
-                            </span>
-                            <div>
-                                <h2 className="text-base font-bold text-slate-900">STEP 1 ผู้ส่ง</h2>
-                                <p className="text-xs text-slate-500">
-                                    ข้อมูลผู้ส่งจะถูกเก็บไว้จนกว่าจะเพิ่ม Catcher ใหม่
-                                </p>
+            {/* Left: STEP 1, 2, 3 | Right: STEP 4 */}
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-stretch">
+                <div className="flex flex-col gap-3">
+                    {/* STEP 1: Sender */}
+                    <section className="rounded-2xl border border-[#DCE9E7] bg-white p-3.5 shadow-xs">
+                        <div className="mb-2.5 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#168579] text-xs font-bold text-white">
+                                    1
+                                </span>
+                                <h2 className="text-sm font-bold text-slate-900">STEP 1 ผู้ส่ง</h2>
+                                <span className="hidden text-[11px] text-slate-400 sm:inline">
+                                    • เก็บข้อมูลจนกว่าจะเปิดบิลใหม่
+                                </span>
                             </div>
+                            {catcherSenderSaved && (
+                                <span className="rounded-md bg-[#E5F3F0] px-2 py-0.5 text-[11px] font-semibold text-[#168579]">
+                                    บันทึกใน Catcher แล้ว
+                                </span>
+                            )}
                         </div>
-                        {catcherSenderSaved && (
-                            <span className="rounded-lg bg-[#E5F3F0] px-2 py-1 text-xs font-semibold text-[#168579]">
-                                บันทึกใน Catcher แล้ว
-                            </span>
-                        )}
-                    </div>
 
-                    <div className="space-y-3">
-                        <div ref={senderBoxRef} className="relative">
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                เบอร์มือถือผู้ส่ง <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="tel"
-                                disabled={isCatcherLocked}
-                                value={sender.mobile}
-                                onFocus={() => setSenderDropdownOpen(true)}
-                                onChange={(e) => {
-                                    setSender((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
-                                    setSenderDropdownOpen(true)
-                                }}
-                                placeholder="กรอกเบอร์มือถือเพื่อค้นหาอัตโนมัติ (มากกว่า 6 หลัก)"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            />
-                            {senderDropdownOpen &&
-                                !isCatcherLocked &&
-                                sender.mobile.trim().length > 6 &&
-                                (senderSearching || senderAddresses.length > 0) && (
-                                    <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
-                                        {senderSearching ? (
-                                            <div className="px-3 py-2.5 text-xs text-slate-500">กำลังค้นหา...</div>
-                                        ) : (
-                                            senderAddresses.map((rec) => (
-                                                <button
-                                                    key={rec.id}
-                                                    type="button"
-                                                    onClick={() => selectSenderRecord(rec)}
-                                                    className="block w-full border-b border-slate-50 px-3 py-2 text-left text-xs hover:bg-[#F4F8F7] last:border-b-0"
-                                                >
-                                                    <div className="font-bold text-slate-800">
-                                                        {rec.name}{' '}
-                                                        <span className="tabular-nums text-[#168579]">
-                                                            ({rec.mobile})
-                                                        </span>
-                                                    </div>
-                                                    <div className="truncate text-slate-500">
-                                                        {rec.adress} ต.{rec.district} อ.{rec.city} จ.{rec.province}{' '}
-                                                        {rec.postcode}
-                                                    </div>
-                                                </button>
-                                            ))
+                        <div className="space-y-2">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_1fr]">
+                                <div ref={senderBoxRef} className="relative flex items-center gap-2">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                        <span className="text-rose-500">*</span> เบอร์มือถือ
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        disabled={isCatcherLocked}
+                                        value={sender.mobile}
+                                        onFocus={() => setSenderDropdownOpen(true)}
+                                        onChange={(e) => {
+                                            setSender((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
+                                            setSenderDropdownOpen(true)
+                                        }}
+                                        placeholder="0812345678"
+                                        className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100 sm:w-29 sm:flex-none"
+                                    />
+                                    {senderDropdownOpen &&
+                                        !isCatcherLocked &&
+                                        sender.mobile.trim().length > 6 &&
+                                        (senderSearching || senderAddresses.length > 0) && (
+                                            <div className="absolute top-full left-0 z-30 mt-1 max-h-56 w-full min-w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg sm:w-80">
+                                                {senderSearching ? (
+                                                    <div className="px-3 py-2.5 text-xs text-slate-500">กำลังค้นหา...</div>
+                                                ) : (
+                                                    senderAddresses.map((rec) => (
+                                                        <button
+                                                            key={rec.id}
+                                                            type="button"
+                                                            onClick={() => selectSenderRecord(rec)}
+                                                            className="block w-full border-b border-slate-50 px-3 py-2 text-left text-xs hover:bg-[#F4F8F7] last:border-b-0"
+                                                        >
+                                                            <div className="font-bold text-slate-800">
+                                                                {rec.name}{' '}
+                                                                <span className="tabular-nums text-[#168579]">
+                                                                    ({rec.mobile})
+                                                                </span>
+                                                            </div>
+                                                            <div className="truncate text-slate-500">
+                                                                {rec.adress} ต.{rec.district} อ.{rec.city} จ.{rec.province}{' '}
+                                                                {rec.postcode}
+                                                            </div>
+                                                        </button>
+                                                    ))
+                                                )}
+                                            </div>
                                         )}
-                                    </div>
-                                )}
-                        </div>
+                                </div>
 
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                    ชื่อ-สกุล ผู้ส่ง <span className="text-rose-500">*</span>
+                                <div className="flex items-center gap-2 sm:gap-0">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700 sm:w-16">
+                                        <span className="text-rose-500">*</span> ชื่อ-สกุล
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled={isCatcherLocked}
+                                        value={sender.name}
+                                        onChange={(e) => setSender((p) => ({ ...p, name: e.target.value }))}
+                                        placeholder="ชื่อ-สกุล ผู้ส่ง"
+                                        className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                    <span className="text-rose-500">*</span> พื้นที่บริการ
+                                </label>
+                                <div className="min-w-0 flex-1">
+                                    <RegionAutocomplete
+                                        disabled={isCatcherLocked}
+                                        valueLabel={formatRegionLabel(sender)}
+                                        onSelect={(r) =>
+                                            setSender((p) => ({
+                                                ...p,
+                                                district: r.district,
+                                                city: r.city,
+                                                province: r.province,
+                                                postCode: r.zipCode,
+                                                areaCode: r.originCode || r.destinationCode || 'NE',
+                                            }))
+                                        }
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                    <span className="text-rose-500">*</span> ที่อยู่
                                 </label>
                                 <input
                                     type="text"
                                     disabled={isCatcherLocked}
-                                    value={sender.name}
-                                    onChange={(e) => setSender((p) => ({ ...p, name: e.target.value }))}
-                                    placeholder="ชื่อ-สกุล"
-                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                    value={sender.address}
+                                    onChange={(e) => setSender((p) => ({ ...p, address: e.target.value }))}
+                                    placeholder="บ้านเลขที่ หมู่ ซอย ถนน"
+                                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
                                 />
                             </div>
-                            <div>
-                                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                    เลขบัตรประชาชน <span className="text-rose-500">*</span>
+
+                            <div className="flex items-center gap-2">
+                                <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                    <span className="text-rose-500">*</span> บัตรประชาชน
                                 </label>
                                 <input
                                     type="text"
@@ -1404,820 +1585,839 @@ export default function CreateOrderPage() {
                                     value={sender.idCardNum ?? ''}
                                     onChange={(e) => setSender((p) => ({ ...p, idCardNum: e.target.value }))}
                                     placeholder="เลขบัตรประชาชน 13 หลัก"
-                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
                                 />
                             </div>
                         </div>
+                    </section>
 
-                        <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                พื้นที่บริการ (ตำบล / อำเภอ / จังหวัด / รหัสไปรษณีย์){' '}
-                                <span className="text-rose-500">*</span>
-                            </label>
-                            <RegionAutocomplete
-                                disabled={isCatcherLocked}
-                                valueLabel={formatRegionLabel(sender)}
-                                onSelect={(r) =>
-                                    setSender((p) => ({
-                                        ...p,
-                                        district: r.district,
-                                        city: r.city,
-                                        province: r.province,
-                                        postCode: r.zipCode,
-                                        areaCode: r.originCode || r.destinationCode || 'NE',
-                                    }))
-                                }
-                            />
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                ที่อยู่ผู้ส่ง <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                disabled={isCatcherLocked}
-                                value={sender.address}
-                                onChange={(e) => setSender((p) => ({ ...p, address: e.target.value }))}
-                                placeholder="บ้านเลขที่ หมู่ ซอย ถนน"
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            />
-                        </div>
-                    </div>
-                </section>
-
-                {/* STEP 2: Receiver */}
-                <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5 shadow-xs">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#168579] text-xs font-bold text-white">
-                                2
-                            </span>
-                            <div>
-                                <h2 className="text-base font-bold text-slate-900">STEP 2 ผู้รับ</h2>
-                                <p className="text-xs text-slate-500">ล้างข้อมูลอัตโนมัติหลังเพิ่มพัสดุ (ยกเว้นติ๊กผู้รับคนเดียวกัน)</p>
+                    {/* STEP 2: Receiver */}
+                    <section className="rounded-2xl border border-[#DCE9E7] bg-white p-3.5 shadow-xs">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#168579] text-xs font-bold text-white">
+                                    2
+                                </span>
+                                <h2 className="text-sm font-bold text-slate-900">STEP 2 ผู้รับ</h2>
                             </div>
-                        </div>
 
-                        <div className="flex items-center gap-2.5">
-                            <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                                <input
-                                    type="checkbox"
-                                    checked={keepReceiver}
-                                    onChange={(e) => setKeepReceiver(e.target.checked)}
-                                    className="accent-[#168579]"
-                                />
-                                ผู้รับคนเดียวกัน
-                            </label>
-                            <button
-                                type="button"
-                                disabled={isCatcherLocked}
-                                onClick={() => setReceiver(EMPTY_RECEIVER)}
-                                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-                            >
-                                ล้างข้อมูลผู้รับ
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="space-y-3">
-                        <div ref={recBoxRef} className="relative">
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                เบอร์มือถือผู้รับ <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="tel"
-                                disabled={isCatcherLocked}
-                                value={receiver.mobile}
-                                onFocus={() => setRecDropdownOpen(true)}
-                                onChange={(e) => {
-                                    setReceiver((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
-                                    setRecDropdownOpen(true)
-                                }}
-                                placeholder="กรอกเบอร์มือถือผู้รับเพื่อค้นหา (มากกว่า 6 หลัก)"
-                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            />
-                            {recDropdownOpen &&
-                                !isCatcherLocked &&
-                                receiver.mobile.trim().length > 6 &&
-                                (recSearching || recAddresses.length > 0) && (
-                                    <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
-                                        {recSearching ? (
-                                            <div className="px-3 py-2.5 text-xs text-slate-500">กำลังค้นหา...</div>
-                                        ) : (
-                                            recAddresses.map((rec) => (
-                                                <button
-                                                    key={rec.id}
-                                                    type="button"
-                                                    onClick={() => selectReceiverRecord(rec)}
-                                                    className="block w-full border-b border-slate-50 px-3 py-2 text-left text-xs hover:bg-[#F4F8F7] last:border-b-0"
-                                                >
-                                                    <div className="font-bold text-slate-800">
-                                                        {rec.name}{' '}
-                                                        <span className="tabular-nums text-[#168579]">
-                                                            ({rec.mobile})
-                                                        </span>
-                                                    </div>
-                                                    <div className="truncate text-slate-500">
-                                                        {rec.adress} ต.{rec.district} อ.{rec.city} จ.{rec.province}{' '}
-                                                        {rec.postcode}
-                                                    </div>
-                                                </button>
-                                            ))
-                                        )}
-                                    </div>
-                                )}
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                ชื่อ-สกุล ผู้รับ <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                disabled={isCatcherLocked}
-                                value={receiver.name}
-                                onChange={(e) => setReceiver((p) => ({ ...p, name: e.target.value }))}
-                                placeholder="ชื่อ-สกุล ผู้รับ"
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                พื้นที่บริการ (ตำบล / อำเภอ / จังหวัด / รหัสไปรษณีย์){' '}
-                                <span className="text-rose-500">*</span>
-                            </label>
-                            <RegionAutocomplete
-                                disabled={isCatcherLocked}
-                                valueLabel={formatRegionLabel(receiver)}
-                                onSelect={(r) =>
-                                    setReceiver((p) => ({
-                                        ...p,
-                                        district: r.district,
-                                        city: r.city,
-                                        province: r.province,
-                                        postCode: r.zipCode,
-                                        areaCode: r.destinationCode || r.originCode || 'B',
-                                    }))
-                                }
-                            />
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                ที่อยู่ผู้รับ <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                disabled={isCatcherLocked}
-                                value={receiver.address}
-                                onChange={(e) => setReceiver((p) => ({ ...p, address: e.target.value }))}
-                                placeholder="บ้านเลขที่ หมู่ ซอย ถนน"
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            />
-                        </div>
-                    </div>
-                </section>
-            </div>
-
-            {/* STEP 3: Parcel */}
-            <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5 shadow-xs">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#168579] text-xs font-bold text-white">
-                            3
-                        </span>
-                        <div>
-                            <h2 className="text-base font-bold text-slate-900">STEP 3 พัสดุ</h2>
-                            <p className="text-xs text-slate-500">
-                                {editingOrderId
-                                    ? `กำลังแก้ไขออเดอร์ #${editingOrderId}`
-                                    : 'ระบุประเภทสินค้า ขนาด น้ำหนัก และบริการเสริม'}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        {editingOrderId && (
-                            <button
-                                type="button"
-                                onClick={() => setEditingOrderId(null)}
-                                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                            >
-                                ยกเลิกโหมดแก้ไขออเดอร์
-                            </button>
-                        )}
-                        <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                            <input
-                                type="checkbox"
-                                checked={keepParcelBasics}
-                                onChange={(e) => setKeepParcelBasics(e.target.checked)}
-                                className="accent-[#168579]"
-                            />
-                            จดจำไว้ (ประเภท &amp; ขนาด)
-                        </label>
-                        <button
-                            type="button"
-                            disabled={isCatcherLocked}
-                            onClick={() => {
-                                setParcelCategory(2)
-                                setWidth('')
-                                setLength('')
-                                setHeight('')
-                                setWeight('')
-                                setCodAmount('')
-                                setParcelDesc('')
-                                setHasInsurance(false)
-                                setParcelPrice('')
-                                setIsSpeed(false)
-                                setAcceptSpeedTerms(false)
-                                setCodItemCustomized(false)
-                            }}
-                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-                        >
-                            ล้างข้อมูลพัสดุ
-                        </button>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[220px_auto_1fr]">
-                    <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">ประเภทสินค้า</label>
-                        <div className="relative">
-                            <select
-                                disabled={isCatcherLocked}
-                                value={parcelCategory}
-                                onChange={(e) => setParcelCategory(Number(e.target.value))}
-                                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pr-9 pl-3 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            >
-                                {categoryOptions.map((c) => (
-                                    <option key={c.code} value={c.code}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <svg
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                                className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-400"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    fillRule="evenodd"
-                                    d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
-                                    clipRule="evenodd"
-                                />
-                            </svg>
-                        </div>
-                    </div>
-
-                    <div className="sm:col-span-2 lg:col-span-1">
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
-                            ขนาด (ซม.) กว้าง × ยาว × สูง <span className="text-rose-500">*</span>
-                        </label>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <div className="flex items-center gap-1.5">
-                                <input
-                                    type="number"
-                                    min={1}
-                                    max={999}
-                                    step="any"
-                                    disabled={isCatcherLocked}
-                                    value={width}
-                                    onChange={(e) => setWidth(e.target.value)}
-                                    placeholder="กว้าง"
-                                    className="w-18 rounded-xl border border-slate-200 px-2 py-2 text-center text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                                />
-                                <span className="text-xs font-bold text-slate-400">×</span>
-                                <input
-                                    type="number"
-                                    min={1}
-                                    max={999}
-                                    step="any"
-                                    disabled={isCatcherLocked}
-                                    value={length}
-                                    onChange={(e) => setLength(e.target.value)}
-                                    placeholder="ยาว"
-                                    className="w-18 rounded-xl border border-slate-200 px-2 py-2 text-center text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                                />
-                                <span className="text-xs font-bold text-slate-400">×</span>
-                                <input
-                                    type="number"
-                                    min={1}
-                                    max={999}
-                                    step="any"
-                                    disabled={isCatcherLocked}
-                                    value={height}
-                                    onChange={(e) => setHeight(e.target.value)}
-                                    placeholder="สูง"
-                                    className="w-18 rounded-xl border border-slate-200 px-2 py-2 text-center text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                                />
-                            </div>
-                            <button
-                                type="button"
-                                disabled={isCatcherLocked}
-                                onClick={() => setBoxModalOpen(true)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#168579]/30 bg-[#E5F3F0] px-3 py-2 text-xs font-semibold text-[#168579] transition hover:bg-[#168579] hover:text-white disabled:opacity-50"
-                            >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.8"
-                                    className="size-4"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
+                            <div className="flex items-center gap-2">
+                                <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
+                                    <input
+                                        type="checkbox"
+                                        checked={keepReceiver}
+                                        onChange={(e) => setKeepReceiver(e.target.checked)}
+                                        className="accent-[#168579]"
                                     />
-                                </svg>
-                                เลือกขนาดกล่อง
-                            </button>
-                        </div>
-                        {boxSizes.length > 0 && (
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                {boxSizes.slice(0, 4).map((box) => {
-                                    const parts = (box.actualSize || box.exhibitionSize || '')
-                                        .split('*')
-                                        .map((v) => Number(v.trim()))
-                                    const valid =
-                                        parts.length === 3 && parts.every((n) => Number.isFinite(n) && n > 0)
-                                    if (!valid) return null
-                                    const isSelected =
-                                        width === String(parts[0]) &&
-                                        length === String(parts[1]) &&
-                                        height === String(parts[2])
-                                    return (
-                                        <button
-                                            key={box.id}
-                                            type="button"
-                                            disabled={isCatcherLocked}
-                                            onClick={() => {
-                                                setWidth(String(parts[0]))
-                                                setLength(String(parts[1]))
-                                                setHeight(String(parts[2]))
-                                            }}
-                                            className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
-                                                isSelected
-                                                    ? 'border-[#168579] bg-[#168579] text-white'
-                                                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#168579]/50 hover:bg-[#F4F8F7]'
-                                            }`}
-                                            title={`${box.sizeDescribe} (${box.exhibitionSize} ซม.)`}
-                                        >
-                                            {box.sizeDescribe || box.exhibitionSize}{' '}
-                                            <span
-                                                className={`tabular-nums font-normal ${
-                                                    isSelected ? 'text-white/85' : 'text-slate-400'
-                                                }`}
-                                            >
-                                                ({box.exhibitionSize})
-                                            </span>
-                                        </button>
-                                    )
-                                })}
-                            </div>
-                        )}
-                    </div>
-
-                    <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
-                            น้ำหนัก (กก.) ทศนิยม 3 หลัก <span className="text-rose-500">*</span>
-                        </label>
-                        <input
-                            type="number"
-                            min="0.001"
-                            step="0.001"
-                            disabled={isCatcherLocked}
-                            value={weight}
-                            onChange={(e) => setWeight(e.target.value)}
-                            placeholder="เช่น 0.225"
-                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                        />
-                    </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">ยอด COD (บาท)</label>
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                disabled={isCatcherLocked}
-                                value={codAmount}
-                                onChange={(e) => setCodAmount(e.target.value)}
-                                placeholder="0 (หากไม่มี COD)"
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            />
-                            {Number(codAmount || 0) > 0 && (
+                                    ผู้รับคนเดียวกัน
+                                </label>
                                 <button
                                     type="button"
                                     disabled={isCatcherLocked}
-                                    onClick={() => setCodModalOpen(true)}
-                                    className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-white transition ${codItemCustomized
-                                        ? 'bg-[#168579] hover:bg-[#126E65]'
-                                        : 'bg-amber-600 hover:bg-amber-700'
-                                        }`}
+                                    onClick={() => setReceiver(EMPTY_RECEIVER)}
+                                    className="rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                                 >
-                                    เพิ่ม/แก้ไข ข้อมูลสินค้า *
+                                    ล้างข้อมูลผู้รับ
                                 </button>
-                            )}
+                            </div>
                         </div>
-                    </div>
 
-                    <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">ข้อมูลหมายเหตุ</label>
-                        <input
-                            type="text"
-                            disabled={isCatcherLocked}
-                            value={parcelDesc}
-                            onChange={(e) => setParcelDesc(e.target.value)}
-                            placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)"
-                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
-                        />
-                    </div>
+                        <div className="space-y-2">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[auto_1fr]">
+                                <div ref={recBoxRef} className="relative flex items-center gap-2">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                        <span className="text-rose-500">*</span> เบอร์มือถือ
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        disabled={isCatcherLocked}
+                                        value={receiver.mobile}
+                                        onFocus={() => setRecDropdownOpen(true)}
+                                        onChange={(e) => {
+                                            setReceiver((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
+                                            setRecDropdownOpen(true)
+                                        }}
+                                        placeholder="0812345678"
+                                        className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100 sm:w-29 sm:flex-none"
+                                    />
+                                    {recDropdownOpen &&
+                                        !isCatcherLocked &&
+                                        receiver.mobile.trim().length > 6 &&
+                                        (recSearching || recAddresses.length > 0) && (
+                                            <div className="absolute top-full left-0 z-30 mt-1 max-h-56 w-full min-w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg sm:w-80">
+                                                {recSearching ? (
+                                                    <div className="px-3 py-2.5 text-xs text-slate-500">กำลังค้นหา...</div>
+                                                ) : (
+                                                    recAddresses.map((rec) => (
+                                                        <button
+                                                            key={rec.id}
+                                                            type="button"
+                                                            onClick={() => selectReceiverRecord(rec)}
+                                                            className="block w-full border-b border-slate-50 px-3 py-2 text-left text-xs hover:bg-[#F4F8F7] last:border-b-0"
+                                                        >
+                                                            <div className="font-bold text-slate-800">
+                                                                {rec.name}{' '}
+                                                                <span className="tabular-nums text-[#168579]">
+                                                                    ({rec.mobile})
+                                                                </span>
+                                                            </div>
+                                                            <div className="truncate text-slate-500">
+                                                                {rec.adress} ต.{rec.district} อ.{rec.city} จ.{rec.province}{' '}
+                                                                {rec.postcode}
+                                                            </div>
+                                                        </button>
+                                                    ))
+                                                )}
+                                            </div>
+                                        )}
+                                </div>
 
-                    <div className="sm:col-span-2 lg:col-span-1">
-                        <span className="mb-1 block text-xs font-semibold text-slate-700">ประกันพัสดุ (มูลค่าสินค้า)</span>
-                        <div className="flex items-center gap-2">
-                            <label className="flex h-9.5 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
+                                <div className="flex items-center gap-2 sm:gap-0">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700 sm:w-16">
+                                        <span className="text-rose-500">*</span> ชื่อ-สกุล
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled={isCatcherLocked}
+                                        value={receiver.name}
+                                        onChange={(e) => setReceiver((p) => ({ ...p, name: e.target.value }))}
+                                        placeholder="ชื่อ-สกุล ผู้รับ"
+                                        className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                    <span className="text-rose-500">*</span> พื้นที่บริการ
+                                </label>
+                                <div className="min-w-0 flex-1">
+                                    <RegionAutocomplete
+                                        disabled={isCatcherLocked}
+                                        valueLabel={formatRegionLabel(receiver)}
+                                        onSelect={(r) =>
+                                            setReceiver((p) => ({
+                                                ...p,
+                                                district: r.district,
+                                                city: r.city,
+                                                province: r.province,
+                                                postCode: r.zipCode,
+                                                areaCode: r.destinationCode || r.originCode || 'B',
+                                            }))
+                                        }
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                    <span className="text-rose-500">*</span> ที่อยู่
+                                </label>
                                 <input
-                                    type="checkbox"
+                                    type="text"
                                     disabled={isCatcherLocked}
-                                    checked={hasInsurance}
-                                    onChange={(e) => {
-                                        setHasInsurance(e.target.checked)
-                                        if (!e.target.checked) setParcelPrice('')
+                                    value={receiver.address}
+                                    onChange={(e) => setReceiver((p) => ({ ...p, address: e.target.value }))}
+                                    placeholder="บ้านเลขที่ หมู่ ซอย ถนน"
+                                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                />
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* STEP 3: Parcel */}
+                    <section className="rounded-2xl border border-[#DCE9E7] bg-white p-3.5 shadow-xs">
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#168579] text-xs font-bold text-white">
+                                    3
+                                </span>
+                                <h2 className="text-sm font-bold text-slate-900">STEP 3 พัสดุ</h2>
+                                {editingOrderId && (
+                                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                                        แก้ไข #{editingOrderId}
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {editingOrderId && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingOrderId(null)}
+                                        className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                                    >
+                                        ยกเลิกแก้ไข
+                                    </button>
+                                )}
+                                <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
+                                    <input
+                                        type="checkbox"
+                                        checked={keepParcelBasics}
+                                        onChange={(e) => setKeepParcelBasics(e.target.checked)}
+                                        className="accent-[#168579]"
+                                    />
+                                    จดจำ (ประเภท &amp; ขนาด)
+                                </label>
+                                <button
+                                    type="button"
+                                    disabled={isCatcherLocked}
+                                    onClick={() => {
+                                        setParcelCategory(2)
+                                        setWidth('')
+                                        setLength('')
+                                        setHeight('')
+                                        setWeight('')
+                                        setCodAmount('')
+                                        setParcelDesc('')
+                                        setHasInsurance(false)
+                                        setParcelPrice('')
+                                        setIsSpeed(false)
+                                        setAcceptSpeedTerms(false)
+                                        setCodItemCustomized(false)
                                     }}
-                                    className="accent-[#168579]"
-                                />
-                                <span className="text-xs font-medium">คุ้มครองเพิ่ม</span>
-                            </label>
-                            {hasInsurance && (
-                                <input
-                                    type="number"
-                                    min={1}
-                                    disabled={isCatcherLocked}
-                                    value={parcelPrice}
-                                    onChange={(e) => setParcelPrice(e.target.value)}
-                                    placeholder="มูลค่าสินค้า (บาท)"
-                                    className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                                />
-                            )}
+                                    className="rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                    ล้างข้อมูลพัสดุ
+                                </button>
+                            </div>
                         </div>
-                    </div>
-                </div>
 
-                {/* Required checkboxes */}
-                <div className="mt-4 flex flex-col gap-2 rounded-xl border border-slate-100 bg-[#F4F8F7] p-3.5 text-sm">
-                    <label className="flex cursor-pointer items-center gap-2">
-                        <input
-                            type="checkbox"
-                            disabled={isCatcherLocked}
-                            checked={confirmCondition}
-                            onChange={(e) => setConfirmCondition(e.target.checked)}
-                            className="accent-[#168579]"
-                        />
-                        <span className="text-slate-800">
-                            ยืนยันพัสดุมีสภาพสมบูรณ์{' '}
-                            <a
-                                href="https://www3.mysave.co/insurance-policy"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-semibold text-[#168579] underline"
-                            >
-                                เงื่อนไขและข้อกำหนดคุ้มครองพัสดุ
-                            </a>{' '}
-                            <span className="text-rose-500">*</span>
-                        </span>
-                    </label>
+                        <div className="space-y-2">
+                            {/* Row 1: ประเภทสินค้า + กล่องด่วน */}
+                            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                                <div className="flex items-center gap-2 sm:contents">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                        <span className="text-rose-500">*</span> ประเภทสินค้า
+                                    </label>
+                                    <div className="relative min-w-0 flex-1 sm:min-w-36 sm:max-w-44">
+                                        <select
+                                            disabled={isCatcherLocked}
+                                            value={parcelCategory}
+                                            onChange={(e) => setParcelCategory(Number(e.target.value))}
+                                            className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pr-8 pl-2.5 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                        >
+                                            {categoryOptions.map((c) => (
+                                                <option key={c.code} value={c.code}>
+                                                    {c.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <svg
+                                            viewBox="0 0 20 20"
+                                            fill="currentColor"
+                                            className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-slate-400"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                fillRule="evenodd"
+                                                d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                                                clipRule="evenodd"
+                                            />
+                                        </svg>
+                                    </div>
+                                </div>
 
-                    <div className="flex flex-wrap items-center gap-4">
-                        <label className="flex cursor-pointer items-center gap-2">
-                            <input
-                                type="checkbox"
-                                disabled={isCatcherLocked}
-                                checked={isSpeed}
-                                onChange={(e) => {
-                                    setIsSpeed(e.target.checked)
-                                    if (!e.target.checked) setAcceptSpeedTerms(false)
-                                }}
-                                className="accent-[#168579]"
-                            />
-                            <span className="font-medium text-slate-800">บริการ SPEED (ส่งด่วน)</span>
-                        </label>
+                                {boxSizes.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1 pl-22 sm:pl-0">
+                                        {boxSizes.slice(0, 4).map((box) => {
+                                            const parts = (box.actualSize || box.exhibitionSize || '')
+                                                .split('*')
+                                                .map((v) => Number(v.trim()))
+                                            const valid =
+                                                parts.length === 3 && parts.every((n) => Number.isFinite(n) && n > 0)
+                                            if (!valid) return null
+                                            const isSelected =
+                                                width === String(parts[0]) &&
+                                                length === String(parts[1]) &&
+                                                height === String(parts[2])
+                                            return (
+                                                <button
+                                                    key={box.id}
+                                                    type="button"
+                                                    disabled={isCatcherLocked}
+                                                    onClick={() => {
+                                                        setWidth(String(parts[0]))
+                                                        setLength(String(parts[1]))
+                                                        setHeight(String(parts[2]))
+                                                    }}
+                                                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${isSelected
+                                                        ? 'border-[#168579] bg-[#168579] text-white'
+                                                        : 'border-[#DCE9E7] bg-[#F4F8F7] text-[#168579] hover:border-[#168579]/50 hover:bg-[#E5F3F0]'
+                                                        }`}
+                                                    title={`${box.sizeDescribe} (${box.exhibitionSize} ซม.)`}
+                                                >
+                                                    <svg
+                                                        viewBox="0 0 24 24"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth="1.8"
+                                                        className="size-3.5 shrink-0"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <path
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
+                                                        />
+                                                    </svg>
+                                                    <span>{box.sizeDescribe || box.exhibitionSize}</span>
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                            </div>
 
-                        {isSpeed && (
+                            {/* Row 2: น้ำหนัก(kg) + ขนาด(cm) กว้าง x ยาว x สูง + ปุ่มเลือกกล่อง */}
+                            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                                <div className="flex items-center gap-2 sm:contents">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">
+                                        <span className="text-rose-500">*</span> น้ำหนัก(kg)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0.001"
+                                        step="0.001"
+                                        disabled={isCatcherLocked}
+                                        value={weight}
+                                        onChange={(e) => setWeight(e.target.value)}
+                                        placeholder="0.225"
+                                        className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100 sm:w-22 sm:flex-none"
+                                    />
+                                </div>
+
+                                <div className="flex items-center gap-2 sm:contents">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700 sm:ml-1 sm:w-auto">
+                                        <span className="text-rose-500">*</span> ขนาด(cm)
+                                    </label>
+                                    <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={999}
+                                            step="any"
+                                            disabled={isCatcherLocked}
+                                            value={width}
+                                            onChange={(e) => setWidth(e.target.value)}
+                                            placeholder="กว้าง"
+                                            className="input-number-no-spinner min-w-0 flex-1 rounded-lg border border-slate-200 px-1.5 py-1.5 text-center text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100 sm:w-13 sm:flex-none"
+                                        />
+                                        <span className="text-xs font-bold text-slate-400">×</span>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={999}
+                                            step="any"
+                                            disabled={isCatcherLocked}
+                                            value={length}
+                                            onChange={(e) => setLength(e.target.value)}
+                                            placeholder="ยาว"
+                                            className="input-number-no-spinner min-w-0 flex-1 rounded-lg border border-slate-200 px-1.5 py-1.5 text-center text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100 sm:w-13 sm:flex-none"
+                                        />
+                                        <span className="text-xs font-bold text-slate-400">×</span>
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={999}
+                                            step="any"
+                                            disabled={isCatcherLocked}
+                                            value={height}
+                                            onChange={(e) => setHeight(e.target.value)}
+                                            placeholder="สูง"
+                                            className="input-number-no-spinner min-w-0 flex-1 rounded-lg border border-slate-200 px-1.5 py-1.5 text-center text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100 sm:w-13 sm:flex-none"
+                                        />
+                                        <button
+                                            type="button"
+                                            disabled={isCatcherLocked}
+                                            onClick={() => setBoxModalOpen(true)}
+                                            title="เลือกขนาดกล่อง"
+                                            aria-label="เลือกขนาดกล่อง"
+                                            className="ml-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[#168579]/30 bg-[#E5F3F0] text-[#168579] transition hover:bg-[#168579] hover:text-white disabled:opacity-50"
+                                        >
+                                            <svg
+                                                viewBox="0 0 20 20"
+                                                fill="currentColor"
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div className="flex items-center gap-2">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700">ยอด COD</label>
+                                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            step="any"
+                                            disabled={isCatcherLocked}
+                                            value={codAmount}
+                                            onChange={(e) => setCodAmount(e.target.value)}
+                                            placeholder="0 (บาท)"
+                                            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                        />
+                                        {Number(codAmount || 0) > 0 && (
+                                            <button
+                                                type="button"
+                                                disabled={isCatcherLocked}
+                                                onClick={() => setCodModalOpen(true)}
+                                                className={`shrink-0 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-white transition ${codItemCustomized
+                                                    ? 'bg-[#168579] hover:bg-[#126E65]'
+                                                    : 'bg-amber-600 hover:bg-amber-700'
+                                                    }`}
+                                            >
+                                                สินค้า*
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 sm:gap-0">
+                                    <label className="w-20 shrink-0 text-xs font-semibold text-slate-700 sm:w-16">
+                                        หมายเหตุ
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled={isCatcherLocked}
+                                        value={parcelDesc}
+                                        onChange={(e) => setParcelDesc(e.target.value)}
+                                        placeholder="หมายเหตุ (ถ้ามี)"
+                                        className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <span className="w-20 shrink-0 text-xs font-semibold text-slate-700">ประกันพัสดุ</span>
+                                <div className="flex min-w-0 flex-1 items-center gap-2">
+                                    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                                        <input
+                                            type="checkbox"
+                                            disabled={isCatcherLocked}
+                                            checked={hasInsurance}
+                                            onChange={(e) => {
+                                                setHasInsurance(e.target.checked)
+                                                if (!e.target.checked) setParcelPrice('')
+                                            }}
+                                            className="accent-[#168579]"
+                                        />
+                                        <span>คุ้มครองเพิ่ม</span>
+                                    </label>
+                                    {hasInsurance && (
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            disabled={isCatcherLocked}
+                                            value={parcelPrice}
+                                            onChange={(e) => setParcelPrice(e.target.value)}
+                                            placeholder="มูลค่าสินค้า (บาท)"
+                                            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                        />
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Required checkboxes */}
+                        <div className="mt-2.5 flex flex-col gap-1.5 rounded-xl border border-slate-100 bg-[#F4F8F7] px-3 py-2 text-xs">
                             <label className="flex cursor-pointer items-center gap-2">
                                 <input
                                     type="checkbox"
                                     disabled={isCatcherLocked}
-                                    checked={acceptSpeedTerms}
-                                    onChange={(e) => setAcceptSpeedTerms(e.target.checked)}
+                                    checked={confirmCondition}
+                                    onChange={(e) => setConfirmCondition(e.target.checked)}
                                     className="accent-[#168579]"
                                 />
                                 <span className="text-slate-800">
-                                    ยอมรับเงื่อนไข{' '}
+                                    ยืนยันพัสดุมีสภาพสมบูรณ์{' '}
                                     <a
-                                        href="https://www3.mysave.co/speed-policy"
+                                        href="https://www3.mysave.co/insurance-policy"
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="font-semibold text-[#168579] underline"
                                     >
-                                        บริการ Speed
+                                        เงื่อนไขและข้อกำหนดคุ้มครองพัสดุ
                                     </a>{' '}
                                     <span className="text-rose-500">*</span>
                                 </span>
                             </label>
-                        )}
-                    </div>
-                </div>
-            </section>
 
-            {/* STEP 4: Calculate Price */}
-            <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5 shadow-xs">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#168579] text-xs font-bold text-white">
-                            4
-                        </span>
-                        <div>
-                            <h2 className="text-base font-bold text-slate-900">STEP 4 คำนวณราคา</h2>
-                            <p className="text-xs text-slate-500">ดับเบิ้ลคลิกที่แถวขนส่งเพื่อเพิ่มออเดอร์เข้า Catcher</p>
+                            <div className="flex flex-wrap items-center gap-4">
+                                <label className="flex cursor-pointer items-center gap-2">
+                                    <input
+                                        type="checkbox"
+                                        disabled={isCatcherLocked}
+                                        checked={isSpeed}
+                                        onChange={(e) => {
+                                            setIsSpeed(e.target.checked)
+                                            if (!e.target.checked) setAcceptSpeedTerms(false)
+                                        }}
+                                        className="accent-[#168579]"
+                                    />
+                                    <span className="font-medium text-slate-800">บริการ SPEED (ส่งด่วน)</span>
+                                </label>
+
+                                {isSpeed && (
+                                    <label className="flex cursor-pointer items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            disabled={isCatcherLocked}
+                                            checked={acceptSpeedTerms}
+                                            onChange={(e) => setAcceptSpeedTerms(e.target.checked)}
+                                            className="accent-[#168579]"
+                                        />
+                                        <span className="text-slate-800">
+                                            ยอมรับเงื่อนไข{' '}
+                                            <a
+                                                href="https://www3.mysave.co/speed-policy"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="font-semibold text-[#168579] underline"
+                                            >
+                                                บริการ Speed
+                                            </a>{' '}
+                                            <span className="text-rose-500">*</span>
+                                        </span>
+                                    </label>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                {/* STEP 4: Calculate Price (Right Column) */}
+                <section className="flex flex-col rounded-2xl border border-[#DCE9E7] bg-white p-3.5 shadow-xs lg:h-0 lg:min-h-full">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#168579] text-xs font-bold text-white">
+                                4
+                            </span>
+                            <h2 className="truncate text-sm font-bold text-slate-900">STEP 4 คำนวณราคา</h2>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                            <div ref={colDropdownRef} className="relative">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (!colDropdownOpen && colDropdownRef.current) {
+                                            const rect = colDropdownRef.current.getBoundingClientRect()
+                                            const spaceBelow = window.innerHeight - rect.bottom
+                                            const spaceAbove = rect.top
+                                            setColDropUp(spaceBelow < 280 && spaceAbove > spaceBelow)
+                                        }
+                                        setColDropdownOpen((prev) => !prev)
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#DCE9E7] bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-[#F4F8F7] sm:px-2.5"
+                                >
+                                    <span>แสดงคอลัมน์</span>
+                                    <svg
+                                        viewBox="0 0 20 20"
+                                        fill="currentColor"
+                                        className={`size-3.5 text-slate-400 transition ${colDropdownOpen ? 'rotate-180' : ''}`}
+                                        aria-hidden="true"
+                                    >
+                                        <path
+                                            fillRule="evenodd"
+                                            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                                            clipRule="evenodd"
+                                        />
+                                    </svg>
+                                </button>
+
+                                {colDropdownOpen && (
+                                    <div
+                                        className={`absolute right-0 z-30 w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-lg ${
+                                            colDropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                                        }`}
+                                    >
+                                        <div className="mb-1.5 px-2 text-[11px] font-bold text-slate-400">
+                                            เลือกคอลัมน์ที่แสดง
+                                        </div>
+                                        <div className="space-y-0.5">
+                                            {(
+                                                [
+                                                    ['carrier', 'บริษัทขนส่ง'],
+                                                    ['shopPrice', 'ราคาขาย'],
+                                                    ['price', 'ค่าขนส่ง'],
+                                                    ['profit', 'รายได้'],
+                                                    ['duration', 'ระยะเวลา'],
+                                                    ['cost', 'ต้นทุน'],
+                                                    ['terms', 'เงื่อนไข'],
+                                                ] as const
+                                            ).map(([key, label]) => (
+                                                <label
+                                                    key={key}
+                                                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-700 hover:bg-[#F4F8F7]"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={visibleCols[key]}
+                                                        onChange={(e) =>
+                                                            setVisibleCols((prev) => ({
+                                                                ...prev,
+                                                                [key]: e.target.checked,
+                                                            }))
+                                                        }
+                                                        className="accent-[#168579]"
+                                                    />
+                                                    <span>{label}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                disabled={calculating || isCatcherLocked}
+                                onClick={() => void handleCalculatePrice()}
+                                className="whitespace-nowrap rounded-lg bg-[#168579] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:opacity-50 sm:px-3.5"
+                            >
+                                {calculating ? 'กำลังคำนวณราคา...' : 'คำนวณราคา'}
+                            </button>
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        disabled={calculating || isCatcherLocked}
-                        onClick={() => void handleCalculatePrice()}
-                        className="rounded-xl bg-[#168579] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#126E65] disabled:opacity-50"
-                    >
-                        {calculating ? 'กำลังคำนวณราคา...' : 'คำนวณราคา'}
-                    </button>
-                </div>
+                    <div className="flex min-h-0 flex-1 flex-col">
+                        {activeFreightList.length === 0 ? (
+                            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-400 sm:p-8">
+                                กรอกข้อมูล STEP 1-3 แล้วกดปุ่ม &ldquo;คำนวณราคา&rdquo; เพื่อเปรียบเทียบราคาขนส่ง
+                            </div>
+                        ) : (
+                            <>
+                                {/* Desktop Freight Table */}
+                                <div className="hidden min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200 sm:block">
+                                    <table className="w-full min-w-160 text-left text-sm">
+                                        <thead className="sticky top-0 z-10 bg-[#F4F8F7] text-xs font-semibold text-slate-600">
+                                            <tr>
+                                                {visibleCols.carrier && <th className="px-4 py-3">บริษัทขนส่ง</th>}
+                                                {visibleCols.shopPrice && <th className="px-4 py-3 text-right">ราคาขาย</th>}
+                                                {visibleCols.price && <th className="px-4 py-3 text-right">ค่าขนส่ง</th>}
+                                                {visibleCols.cost && <th className="px-4 py-3 text-right">ต้นทุน</th>}
+                                                {visibleCols.profit && <th className="px-4 py-3 text-right">รายได้</th>}
+                                                {visibleCols.duration && <th className="px-4 py-3 text-center">ระยะเวลา</th>}
+                                                {visibleCols.terms && <th className="px-4 py-3 text-center">เงื่อนไข</th>}
+                                                <th className="px-4 py-3 text-right">เลือก</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {activeFreightList.map((f) => {
+                                                const userTotal = calcUserTotal(f)
+                                                const agentTotal = calcAgentTotal(f)
+                                                const profit = userTotal - agentTotal
+                                                const isAdding = addingExpressCode === f.expressCode
+                                                return (
+                                                    <tr
+                                                        key={`${f.expressId}-${f.expressCode}`}
+                                                        onDoubleClick={() => void handleAddOrderToCatcher(f)}
+                                                        title={
+                                                            f.canChoose
+                                                                ? 'ดับเบิ้ลคลิกเพื่อเพิ่มเข้า Catcher'
+                                                                : f.disableReason || 'ไม่สามารถเลือกขนส่งนี้ได้'
+                                                        }
+                                                        className={`transition ${f.canChoose
+                                                            ? 'cursor-pointer hover:bg-[#F4F8F7]'
+                                                            : 'cursor-not-allowed bg-slate-50 opacity-50'
+                                                            }`}
+                                                    >
+                                                        {visibleCols.carrier && (
+                                                            <td className="px-4 py-3">
+                                                                <div className="flex items-center gap-3">
+                                                                    {f.expressLogo && (
+                                                                        <img
+                                                                            src={f.expressLogo}
+                                                                            alt={f.expressName}
+                                                                            className="h-8 w-8 rounded-lg border border-slate-100 object-contain"
+                                                                        />
+                                                                    )}
+                                                                    <div>
+                                                                        <div className="font-bold text-slate-900">
+                                                                            {f.expressName}
+                                                                        </div>
+                                                                        {!f.canChoose && f.disableReason && (
+                                                                            <div className="text-xs text-rose-600">
+                                                                                {f.disableReason}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                        )}
+                                                        {visibleCols.shopPrice && (
+                                                            <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#168579]">
+                                                                {typeof f.shopPrice === 'number' && f.shopPrice > 0
+                                                                    ? `฿${formatBalance(f.shopPrice)}`
+                                                                    : '-'}
+                                                            </td>
+                                                        )}
+                                                        {visibleCols.price && (
+                                                            <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
+                                                                ฿{formatBalance(userTotal)}
+                                                            </td>
+                                                        )}
+                                                        {visibleCols.cost && (
+                                                            <td className="px-4 py-3 text-right tabular-nums text-slate-600">
+                                                                ฿{formatBalance(agentTotal)}
+                                                            </td>
+                                                        )}
+                                                        {visibleCols.profit && (
+                                                            <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
+                                                                +฿{formatBalance(profit)}
+                                                            </td>
+                                                        )}
+                                                        {visibleCols.duration && (
+                                                            <td className="px-4 py-3 text-center text-xs tabular-nums text-slate-600">
+                                                                {f.efficiency ? `~${Math.round(f.efficiency)} ชม.` : '-'}
+                                                            </td>
+                                                        )}
+                                                        {visibleCols.terms && (
+                                                            <td className="px-4 py-3 text-center">
+                                                                {f.expressAgreement ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation()
+                                                                            setAgreementModal({
+                                                                                title: f.expressName,
+                                                                                html: f.expressAgreement || '',
+                                                                            })
+                                                                        }}
+                                                                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white"
+                                                                    >
+                                                                        ดูเงื่อนไข
+                                                                    </button>
+                                                                ) : (
+                                                                    '-'
+                                                                )}
+                                                            </td>
+                                                        )}
+                                                        <td className="px-4 py-3 text-right">
+                                                            <button
+                                                                type="button"
+                                                                disabled={!f.canChoose || isCatcherLocked || Boolean(addingExpressCode)}
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation()
+                                                                    void handleAddOrderToCatcher(f)
+                                                                }}
+                                                                className="rounded-lg bg-[#E5F3F0] px-3 py-1.5 text-xs font-semibold text-[#168579] hover:bg-[#168579] hover:text-white disabled:opacity-40"
+                                                            >
+                                                                {isAdding ? 'กำลังเพิ่ม...' : editingOrderId ? 'บันทึกแก้ไข' : '+ เพิ่ม'}
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                )
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
 
-                {/* Column toggles */}
-                <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2 text-xs text-slate-700">
-                    <span className="font-bold text-slate-500">แสดงคอลัมน์:</span>
-                    {(
-                        [
-                            ['carrier', 'บริษัทขนส่ง'],
-                            ['shopPrice', 'ราคาขาย'],
-                            ['price', 'ค่าขนส่ง'],
-                            ['profit', 'รายได้'],
-                            ['duration', 'ระยะเวลา'],
-                            ['cost', 'ต้นทุน'],
-                            ['terms', 'เงื่อนไข'],
-                        ] as const
-                    ).map(([key, label]) => (
-                        <label key={key} className="flex cursor-pointer items-center gap-1.5">
-                            <input
-                                type="checkbox"
-                                checked={visibleCols[key]}
-                                onChange={(e) =>
-                                    setVisibleCols((prev) => ({ ...prev, [key]: e.target.checked }))
-                                }
-                                className="accent-[#168579]"
-                            />
-                            <span>{label}</span>
-                        </label>
-                    ))}
-                </div>
-
-                {freightList.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400">
-                        กรอกข้อมูล STEP 1-3 แล้วกดปุ่ม &ldquo;คำนวณราคา&rdquo; เพื่อเปรียบเทียบราคาขนส่ง
-                    </div>
-                ) : (
-                    <>
-                        {/* Desktop Freight Table */}
-                        <div className="hidden overflow-x-auto rounded-xl border border-slate-200 sm:block">
-                            <table className="w-full min-w-160 text-left text-sm">
-                                <thead className="bg-[#F4F8F7] text-xs font-semibold text-slate-600">
-                                    <tr>
-                                        {visibleCols.carrier && <th className="px-4 py-3">บริษัทขนส่ง</th>}
-                                        {visibleCols.shopPrice && <th className="px-4 py-3 text-right">ราคาขาย</th>}
-                                        {visibleCols.price && <th className="px-4 py-3 text-right">ค่าขนส่ง</th>}
-                                        {visibleCols.cost && <th className="px-4 py-3 text-right">ต้นทุน</th>}
-                                        {visibleCols.profit && <th className="px-4 py-3 text-right">รายได้</th>}
-                                        {visibleCols.duration && <th className="px-4 py-3 text-center">ระยะเวลา</th>}
-                                        {visibleCols.terms && <th className="px-4 py-3 text-center">เงื่อนไข</th>}
-                                        <th className="px-4 py-3 text-right">เลือก</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {freightList.map((f) => {
+                                {/* Mobile Freight Cards */}
+                                <div className="space-y-2.5 sm:hidden">
+                                    {activeFreightList.map((f) => {
                                         const userTotal = calcUserTotal(f)
                                         const agentTotal = calcAgentTotal(f)
                                         const profit = userTotal - agentTotal
                                         const isAdding = addingExpressCode === f.expressCode
                                         return (
-                                            <tr
-                                                key={`${f.expressId}-${f.expressCode}`}
-                                                onDoubleClick={() => void handleAddOrderToCatcher(f)}
-                                                title={
-                                                    f.canChoose
-                                                        ? 'ดับเบิ้ลคลิกเพื่อเพิ่มเข้า Catcher'
-                                                        : f.disableReason || 'ไม่สามารถเลือกขนส่งนี้ได้'
-                                                }
-                                                className={`transition ${f.canChoose
-                                                    ? 'cursor-pointer hover:bg-[#F4F8F7]'
-                                                    : 'cursor-not-allowed bg-slate-50 opacity-50'
+                                            <div
+                                                key={`m-${f.expressId}-${f.expressCode}`}
+                                                className={`rounded-xl border border-slate-200 p-3.5 ${f.canChoose ? 'bg-white' : 'bg-slate-50 opacity-60'
                                                     }`}
                                             >
-                                                {visibleCols.carrier && (
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex items-center gap-3">
-                                                            {f.expressLogo && (
-                                                                <img
-                                                                    src={f.expressLogo}
-                                                                    alt={f.expressName}
-                                                                    className="h-8 w-8 rounded-lg border border-slate-100 object-contain"
-                                                                />
-                                                            )}
-                                                            <div>
-                                                                <div className="font-bold text-slate-900">
-                                                                    {f.expressName}
-                                                                </div>
-                                                                {!f.canChoose && f.disableReason && (
-                                                                    <div className="text-xs text-rose-600">
-                                                                        {f.disableReason}
-                                                                    </div>
-                                                                )}
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <div className="flex min-w-0 items-center gap-2.5">
+                                                        {f.expressLogo && (
+                                                            <img
+                                                                src={f.expressLogo}
+                                                                alt={f.expressName}
+                                                                className="h-8 w-8 shrink-0 rounded-lg border border-slate-100 object-contain"
+                                                            />
+                                                        )}
+                                                        <div className="min-w-0">
+                                                            <div className="truncate text-sm font-bold text-slate-900">
+                                                                {f.expressName}
                                                             </div>
+                                                            {visibleCols.duration && f.efficiency && (
+                                                                <div className="text-[11px] tabular-nums text-slate-500">
+                                                                    ~{Math.round(f.efficiency)} ชม.
+                                                                </div>
+                                                            )}
                                                         </div>
-                                                    </td>
-                                                )}
-                                                {visibleCols.shopPrice && (
-                                                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#168579]">
-                                                        {typeof f.shopPrice === 'number' && f.shopPrice > 0
-                                                            ? `฿${formatBalance(f.shopPrice)}`
-                                                            : '-'}
-                                                    </td>
-                                                )}
-                                                {visibleCols.price && (
-                                                    <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
-                                                        ฿{formatBalance(userTotal)}
-                                                    </td>
-                                                )}
-                                                {visibleCols.cost && (
-                                                    <td className="px-4 py-3 text-right tabular-nums text-slate-600">
-                                                        ฿{formatBalance(agentTotal)}
-                                                    </td>
-                                                )}
-                                                {visibleCols.profit && (
-                                                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
-                                                        +฿{formatBalance(profit)}
-                                                    </td>
-                                                )}
-                                                {visibleCols.duration && (
-                                                    <td className="px-4 py-3 text-center text-xs tabular-nums text-slate-600">
-                                                        {f.efficiency ? `~${Math.round(f.efficiency)} ชม.` : '-'}
-                                                    </td>
-                                                )}
-                                                {visibleCols.terms && (
-                                                    <td className="px-4 py-3 text-center">
-                                                        {f.expressAgreement ? (
+                                                    </div>
+                                                    {(visibleCols.shopPrice || visibleCols.price) && (
+                                                        <div className="text-right">
+                                                            {visibleCols.shopPrice && typeof f.shopPrice === 'number' && f.shopPrice > 0 ? (
+                                                                <div className="text-base font-extrabold tabular-nums text-[#168579]">
+                                                                    ฿{formatBalance(f.shopPrice)}
+                                                                </div>
+                                                            ) : visibleCols.price ? (
+                                                                <div className="text-base font-extrabold tabular-nums text-[#183C43]">
+                                                                    ฿{formatBalance(userTotal)}
+                                                                </div>
+                                                            ) : null}
+                                                            {visibleCols.shopPrice && visibleCols.price && typeof f.shopPrice === 'number' && f.shopPrice > 0 && (
+                                                                <div className="text-[11px] tabular-nums text-slate-500">
+                                                                    ขนส่ง ฿{formatBalance(userTotal)}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
+                                                    <div className="flex flex-wrap items-center gap-3">
+                                                        {visibleCols.cost && (
+                                                            <span className="tabular-nums text-slate-500">
+                                                                ต้นทุน ฿{formatBalance(agentTotal)}
+                                                            </span>
+                                                        )}
+                                                        {visibleCols.profit && (
+                                                            <span className="font-semibold tabular-nums text-emerald-700">
+                                                                รายได้ +฿{formatBalance(profit)}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {visibleCols.terms && f.expressAgreement && (
                                                             <button
                                                                 type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation()
+                                                                onClick={() =>
                                                                     setAgreementModal({
                                                                         title: f.expressName,
                                                                         html: f.expressAgreement || '',
                                                                     })
-                                                                }}
-                                                                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white"
+                                                                }
+                                                                className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-600"
                                                             >
-                                                                ดูเงื่อนไข
+                                                                เงื่อนไข
                                                             </button>
-                                                        ) : (
-                                                            '-'
                                                         )}
-                                                    </td>
-                                                )}
-                                                <td className="px-4 py-3 text-right">
-                                                    <button
-                                                        type="button"
-                                                        disabled={!f.canChoose || isCatcherLocked || Boolean(addingExpressCode)}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation()
-                                                            void handleAddOrderToCatcher(f)
-                                                        }}
-                                                        className="rounded-lg bg-[#E5F3F0] px-3 py-1.5 text-xs font-semibold text-[#168579] hover:bg-[#168579] hover:text-white disabled:opacity-40"
-                                                    >
-                                                        {isAdding ? 'กำลังเพิ่ม...' : editingOrderId ? 'บันทึกแก้ไข' : '+ เพิ่ม'}
-                                                    </button>
-                                                </td>
-                                            </tr>
+                                                        <button
+                                                            type="button"
+                                                            disabled={!f.canChoose || isCatcherLocked || Boolean(addingExpressCode)}
+                                                            onClick={() => void handleAddOrderToCatcher(f)}
+                                                            className="rounded-lg bg-[#168579] px-3 py-1.5 font-semibold text-white disabled:opacity-40"
+                                                        >
+                                                            {isAdding ? 'กำลังเพิ่ม...' : editingOrderId ? 'บันทึกแก้ไข' : '+ เพิ่มเข้าบิล'}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         )
                                     })}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        {/* Mobile Freight Cards */}
-                        <div className="space-y-2.5 sm:hidden">
-                            {freightList.map((f) => {
-                                const userTotal = calcUserTotal(f)
-                                const agentTotal = calcAgentTotal(f)
-                                const profit = userTotal - agentTotal
-                                const isAdding = addingExpressCode === f.expressCode
-                                return (
-                                    <div
-                                        key={`m-${f.expressId}-${f.expressCode}`}
-                                        className={`rounded-xl border border-slate-200 p-3.5 ${f.canChoose ? 'bg-white' : 'bg-slate-50 opacity-60'
-                                            }`}
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <div className="flex min-w-0 items-center gap-2.5">
-                                                {f.expressLogo && (
-                                                    <img
-                                                        src={f.expressLogo}
-                                                        alt={f.expressName}
-                                                        className="h-8 w-8 shrink-0 rounded-lg border border-slate-100 object-contain"
-                                                    />
-                                                )}
-                                                <div className="min-w-0">
-                                                    <div className="truncate text-sm font-bold text-slate-900">
-                                                        {f.expressName}
-                                                    </div>
-                                                    {visibleCols.duration && f.efficiency && (
-                                                        <div className="text-[11px] tabular-nums text-slate-500">
-                                                            ~{Math.round(f.efficiency)} ชม.
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            {(visibleCols.shopPrice || visibleCols.price) && (
-                                                <div className="text-right">
-                                                    {visibleCols.shopPrice && typeof f.shopPrice === 'number' && f.shopPrice > 0 ? (
-                                                        <div className="text-base font-extrabold tabular-nums text-[#168579]">
-                                                            ฿{formatBalance(f.shopPrice)}
-                                                        </div>
-                                                    ) : visibleCols.price ? (
-                                                        <div className="text-base font-extrabold tabular-nums text-[#183C43]">
-                                                            ฿{formatBalance(userTotal)}
-                                                        </div>
-                                                    ) : null}
-                                                    {visibleCols.shopPrice && visibleCols.price && typeof f.shopPrice === 'number' && f.shopPrice > 0 && (
-                                                        <div className="text-[11px] tabular-nums text-slate-500">
-                                                            ขนส่ง ฿{formatBalance(userTotal)}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
-                                            <div className="flex flex-wrap items-center gap-3">
-                                                {visibleCols.cost && (
-                                                    <span className="tabular-nums text-slate-500">
-                                                        ต้นทุน ฿{formatBalance(agentTotal)}
-                                                    </span>
-                                                )}
-                                                {visibleCols.profit && (
-                                                    <span className="font-semibold tabular-nums text-emerald-700">
-                                                        รายได้ +฿{formatBalance(profit)}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-2">
-                                                {visibleCols.terms && f.expressAgreement && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setAgreementModal({
-                                                                title: f.expressName,
-                                                                html: f.expressAgreement || '',
-                                                            })
-                                                        }
-                                                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-600"
-                                                    >
-                                                        เงื่อนไข
-                                                    </button>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    disabled={!f.canChoose || isCatcherLocked || Boolean(addingExpressCode)}
-                                                    onClick={() => void handleAddOrderToCatcher(f)}
-                                                    className="rounded-lg bg-[#168579] px-3 py-1.5 font-semibold text-white disabled:opacity-40"
-                                                >
-                                                    {isAdding ? 'กำลังเพิ่ม...' : editingOrderId ? 'บันทึกแก้ไข' : '+ เพิ่มเข้าบิล'}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    </>
-                )}
-            </section>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </section>
+            </div>
 
             {/* Catcher Section (Bottom) */}
             <section className="rounded-2xl border border-[#DCE9E7] bg-white p-4 shadow-xs sm:p-5">
@@ -2347,14 +2547,98 @@ export default function CreateOrderPage() {
                         </button>
                     </form>
 
-                    <button
-                        type="button"
-                        disabled={!activeCatcherId || catcherLoading}
-                        onClick={() => void loadCatcherData(activeCatcherId, catcherSearch)}
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                    >
-                        {catcherLoading ? 'กำลังโหลด...' : 'รีเฟรช'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <div ref={catcherColDropdownRef} className="relative hidden sm:block">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (!catcherColDropdownOpen && catcherColDropdownRef.current) {
+                                        const rect = catcherColDropdownRef.current.getBoundingClientRect()
+                                        const spaceBelow = window.innerHeight - rect.bottom
+                                        const spaceAbove = rect.top
+                                        setCatcherColDropUp(spaceBelow < 340 && spaceAbove > spaceBelow)
+                                    }
+                                    setCatcherColDropdownOpen((prev) => !prev)
+                                }}
+                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                            >
+                                <span>แสดงคอลัมน์</span>
+                                <svg
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
+                                    className={`size-3.5 text-slate-400 transition ${catcherColDropdownOpen ? 'rotate-180' : ''}`}
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        fillRule="evenodd"
+                                        d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                                        clipRule="evenodd"
+                                    />
+                                </svg>
+                            </button>
+
+                            {catcherColDropdownOpen && (
+                                <div
+                                    className={`absolute right-0 z-30 max-h-80 w-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg ${
+                                        catcherColDropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                                    }`}
+                                >
+                                    <div className="mb-1.5 px-2 text-[11px] font-bold text-slate-400">
+                                        เลือกคอลัมน์ที่แสดง
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        {(
+                                            [
+                                                ['carrier', 'ขนส่ง'],
+                                                ['tracking', 'เลขพัสดุ'],
+                                                ['shopPrice', 'ราคาขาย'],
+                                                ['price', 'ราคา'],
+                                                ['cost', 'ต้นทุน'],
+                                                ['profit', 'กำไร'],
+                                                ['codAmount', 'COD'],
+                                                ['insuranceAmount', 'ประกัน'],
+                                                ['payStatus', 'การชำระเงิน'],
+                                                ['printStatus', 'การพิมพ์'],
+                                                ['weight', 'น้ำหนัก'],
+                                                ['size', 'ขนาด (ซม.)'],
+                                                ['receiver', 'ผู้รับ'],
+                                                ['receiverAddress', 'ที่อยู่ผู้รับ'],
+                                                ['parcelDesc', 'หมายเหตุ'],
+                                                ['createTime', 'เวลาสร้าง'],
+                                            ] as const
+                                        ).map(([key, label]) => (
+                                            <label
+                                                key={key}
+                                                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-700 hover:bg-[#F4F8F7]"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={catcherVisibleCols[key]}
+                                                    onChange={(e) =>
+                                                        setCatcherVisibleCols((prev) => ({
+                                                            ...prev,
+                                                            [key]: e.target.checked,
+                                                        }))
+                                                    }
+                                                    className="accent-[#168579]"
+                                                />
+                                                <span>{label}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <button
+                            type="button"
+                            disabled={!activeCatcherId || catcherLoading}
+                            onClick={() => void loadCatcherData(activeCatcherId, catcherSearch)}
+                            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        >
+                            {catcherLoading ? 'กำลังโหลด...' : 'รีเฟรช'}
+                        </button>
+                    </div>
                 </div>
 
                 {catcherOrders.length === 0 ? (
@@ -2369,22 +2653,29 @@ export default function CreateOrderPage() {
                                 <table className="w-full table-fixed text-left text-sm">
                                     <thead className="h-12 bg-[#F4F8F7] text-xs font-semibold text-slate-500">
                                         <tr ref={dataHeaderRowRef}>
-                                            <th scope="col" className="w-28 min-w-28 px-4 py-3.5">ขนส่ง</th>
-                                            <th scope="col" className="w-44 min-w-44 px-4 py-3.5">เลขพัสดุ</th>
-                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ราคาขาย</th>
-                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ราคา</th>
-                                            <th scope="col" className="w-28 min-w-28 px-4 py-3.5">การชำระเงิน</th>
-                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5">การพิมพ์</th>
-                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">น้ำหนัก</th>
-                                            <th scope="col" className="w-28 min-w-28 px-4 py-3.5 text-center">ขนาด (ซม.)</th>
-                                            <th scope="col" className="w-44 min-w-44 px-4 py-3.5">ผู้รับ</th>
-                                            <th scope="col" className="w-56 min-w-56 px-4 py-3.5">ที่อยู่ผู้รับ</th>
+                                            {catcherVisibleCols.carrier && <th scope="col" className="w-28 min-w-28 px-4 py-3.5">ขนส่ง</th>}
+                                            {catcherVisibleCols.tracking && <th scope="col" className="w-44 min-w-44 px-4 py-3.5">เลขพัสดุ</th>}
+                                            {catcherVisibleCols.shopPrice && <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ราคาขาย</th>}
+                                            {catcherVisibleCols.price && <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ราคา</th>}
+                                            {catcherVisibleCols.cost && <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ต้นทุน</th>}
+                                            {catcherVisibleCols.profit && <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">กำไร</th>}
+                                            {catcherVisibleCols.codAmount && <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">COD</th>}
+                                            {catcherVisibleCols.insuranceAmount && <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ประกัน</th>}
+                                            {catcherVisibleCols.payStatus && <th scope="col" className="w-28 min-w-28 px-4 py-3.5">การชำระเงิน</th>}
+                                            {catcherVisibleCols.printStatus && <th scope="col" className="w-24 min-w-24 px-4 py-3.5">การพิมพ์</th>}
+                                            {catcherVisibleCols.weight && <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">น้ำหนัก</th>}
+                                            {catcherVisibleCols.size && <th scope="col" className="w-28 min-w-28 px-4 py-3.5 text-center">ขนาด (ซม.)</th>}
+                                            {catcherVisibleCols.receiver && <th scope="col" className="w-44 min-w-44 px-4 py-3.5">ผู้รับ</th>}
+                                            {catcherVisibleCols.receiverAddress && <th scope="col" className="w-56 min-w-56 px-4 py-3.5">ที่อยู่ผู้รับ</th>}
+                                            {catcherVisibleCols.parcelDesc && <th scope="col" className="w-40 min-w-40 px-4 py-3.5">หมายเหตุ</th>}
+                                            {catcherVisibleCols.createTime && <th scope="col" className="w-36 min-w-36 px-4 py-3.5">เวลาสร้าง</th>}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
                                         {catcherOrders.map((o, index) => {
                                             const orderId = o.counterOrderId || o.id
                                             const isPaid = o.payStatus === 2
+                                            const profit = Number(o.userPayFee || 0) - Number(o.agentPayFee || 0)
                                             return (
                                                 <tr
                                                     key={orderId}
@@ -2393,61 +2684,111 @@ export default function CreateOrderPage() {
                                                     }}
                                                     className="h-14"
                                                 >
-                                                    <td className="px-4 py-2 font-medium text-slate-800">
-                                                        {o.expressName || o.expressCode}
-                                                    </td>
-                                                    <td className="px-4 py-2 tabular-nums">
-                                                        {o.expressPkgNum ? (
-                                                            <span className="font-mono text-xs font-semibold tracking-[0.04em] text-[#126E65]">
-                                                                {o.expressPkgNum}
+                                                    {catcherVisibleCols.carrier && (
+                                                        <td className="px-4 py-2 font-medium text-slate-800">
+                                                            {o.expressName || o.expressCode}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.tracking && (
+                                                        <td className="px-4 py-2 tabular-nums">
+                                                            {o.expressPkgNum ? (
+                                                                <span className="font-mono text-xs font-semibold tracking-[0.04em] text-[#126E65]">
+                                                                    {o.expressPkgNum}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                                                    ยังไม่สร้างออเดอร์
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.shopPrice && (
+                                                        <td className="px-4 py-2 text-right font-extrabold tabular-nums text-[#168579]">
+                                                            {typeof o.shopPrice === 'number' && o.shopPrice > 0
+                                                                ? `฿${formatBalance(o.shopPrice)}`
+                                                                : '-'}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.price && (
+                                                        <td className="px-4 py-2 text-right font-bold tabular-nums text-slate-900">
+                                                            ฿{formatBalance(o.userPayFee)}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.cost && (
+                                                        <td className="px-4 py-2 text-right tabular-nums text-slate-600">
+                                                            ฿{formatBalance(o.agentPayFee)}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.profit && (
+                                                        <td className="px-4 py-2 text-right font-semibold tabular-nums text-emerald-700">
+                                                            +฿{formatBalance(profit)}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.codAmount && (
+                                                        <td className="px-4 py-2 text-right tabular-nums text-slate-700">
+                                                            {o.codAmount > 0 ? `฿${formatBalance(o.codAmount)}` : '-'}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.insuranceAmount && (
+                                                        <td className="px-4 py-2 text-right tabular-nums text-slate-700">
+                                                            {o.insuranceAmount > 0 ? `฿${formatBalance(o.insuranceAmount)}` : '-'}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.payStatus && (
+                                                        <td className="px-4 py-2">
+                                                            <span
+                                                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${isPaid
+                                                                    ? 'bg-emerald-50 text-emerald-700'
+                                                                    : 'bg-amber-50 text-amber-700'
+                                                                    }`}
+                                                            >
+                                                                {isPaid ? 'ชำระแล้ว' : 'รอชำระ'}
                                                             </span>
-                                                        ) : (
-                                                            <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                                                                ยังไม่สร้างออเดอร์
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-2 text-right font-extrabold tabular-nums text-[#168579]">
-                                                        {typeof o.shopPrice === 'number' && o.shopPrice > 0
-                                                            ? `฿${formatBalance(o.shopPrice)}`
-                                                            : '-'}
-                                                    </td>
-                                                    <td className="px-4 py-2 text-right font-bold tabular-nums text-slate-900">
-                                                        ฿{formatBalance(o.userPayFee)}
-                                                    </td>
-                                                    <td className="px-4 py-2">
-                                                        <span
-                                                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${isPaid
-                                                                ? 'bg-emerald-50 text-emerald-700'
-                                                                : 'bg-amber-50 text-amber-700'
-                                                                }`}
-                                                        >
-                                                            {isPaid ? 'ชำระแล้ว' : 'รอชำระ'}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-4 py-2 text-xs text-slate-600">
-                                                        {o.printStatus === 1 ? 'พิมพ์แล้ว' : 'ยังไม่พิมพ์'}
-                                                    </td>
-                                                    <td className="px-4 py-2 text-right text-xs tabular-nums text-slate-700">
-                                                        {o.weight} กก.
-                                                    </td>
-                                                    <td className="px-4 py-2 text-center text-xs tabular-nums text-slate-700">
-                                                        {o.width}×{o.length}×{o.height}
-                                                    </td>
-                                                    <td className="px-4 py-2">
-                                                        <p className="truncate font-medium text-slate-800">
-                                                            {o.recUserName}
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs tabular-nums text-slate-500">
-                                                            {o.recUserMobile}
-                                                        </p>
-                                                    </td>
-                                                    <td className="px-4 py-2">
-                                                        <p className="line-clamp-2 text-xs text-slate-500">
-                                                            {o.recAddress} {o.recDistrict} {o.recCity} {o.recProvince}{' '}
-                                                            {o.recPostCode}
-                                                        </p>
-                                                    </td>
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.printStatus && (
+                                                        <td className="px-4 py-2 text-xs text-slate-600">
+                                                            {o.printStatus === 1 ? 'พิมพ์แล้ว' : 'ยังไม่พิมพ์'}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.weight && (
+                                                        <td className="px-4 py-2 text-right text-xs tabular-nums text-slate-700">
+                                                            {o.weight} กก.
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.size && (
+                                                        <td className="px-4 py-2 text-center text-xs tabular-nums text-slate-700">
+                                                            {o.width}×{o.length}×{o.height}
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.receiver && (
+                                                        <td className="px-4 py-2">
+                                                            <p className="truncate font-medium text-slate-800">
+                                                                {o.recUserName}
+                                                            </p>
+                                                            <p className="mt-0.5 text-xs tabular-nums text-slate-500">
+                                                                {o.recUserMobile}
+                                                            </p>
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.receiverAddress && (
+                                                        <td className="px-4 py-2">
+                                                            <p className="line-clamp-2 text-xs text-slate-500">
+                                                                {o.recAddress} {o.recDistrict} {o.recCity} {o.recProvince}{' '}
+                                                                {o.recPostCode}
+                                                            </p>
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.parcelDesc && (
+                                                        <td className="px-4 py-2 text-xs text-slate-600">
+                                                            <p className="line-clamp-2">{o.parcelDesc || '-'}</p>
+                                                        </td>
+                                                    )}
+                                                    {catcherVisibleCols.createTime && (
+                                                        <td className="px-4 py-2 text-xs tabular-nums text-slate-500">
+                                                            {o.createTime || '-'}
+                                                        </td>
+                                                    )}
                                                 </tr>
                                             )
                                         })}

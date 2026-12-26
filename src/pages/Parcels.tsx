@@ -1390,7 +1390,7 @@ export default function ParcelsPage() {
                                         </th>
                                         <th scope="col" className="w-40 min-w-40 px-5 py-3.5">วันที่</th>
                                         <th scope="col" className="w-32.5 min-w-32.5 px-5 py-3.5">ขนส่ง</th>
-                                        <th scope="col" className="w-64 min-w-64 px-5 py-3.5">เลขพัสดุ</th>
+                                        <th scope="col" className="w-52 min-w-52 px-5 py-3.5">เลขพัสดุ</th>
                                         <th scope="col" className="w-37 min-w-37 px-5 py-3.5">สถานะออเดอร์</th>
                                         <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้ส่ง</th>
                                         <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้รับ</th>
@@ -1423,14 +1423,14 @@ export default function ParcelsPage() {
                                                     {parcel.expressName || parcel.expressCode || '—'}
                                                 </p>
                                             </td>
-                                            <td className="w-64 min-w-64 px-5 py-2">
+                                            <td className="w-52 min-w-52 px-5 py-2">
                                                 {getTrackingNumber(parcel) ? (
                                                     <div className="flex items-center gap-1.5">
                                                         <a
                                                             href={`https://thaipost.maskflow.online/tracking/fle/${encodeURIComponent(getTrackingNumber(parcel))}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="shrink-0 whitespace-nowrap font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2 hover:text-[#183C43] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168579]"
+                                                            className="inline-block min-w-[17ch] shrink-0 whitespace-nowrap font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2 hover:text-[#183C43] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168579]"
                                                         >
                                                             {getTrackingNumber(parcel)}
                                                         </a>
@@ -1540,7 +1540,7 @@ export default function ParcelsPage() {
                                                     href={`https://thaipost.maskflow.online/tracking/fle/${encodeURIComponent(getTrackingNumber(parcel))}`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="shrink-0 whitespace-nowrap font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2"
+                                                    className="inline-block min-w-[15ch] shrink-0 whitespace-nowrap font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2"
                                                 >
                                                     {getTrackingNumber(parcel)}
                                                 </a>

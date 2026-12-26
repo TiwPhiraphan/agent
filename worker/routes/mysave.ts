@@ -787,10 +787,12 @@ mysave.get('/recharge-qr', async (ctx) => {
         )
     }
 
+    const couponId = (ctx.req.query('couponId') ?? '').trim()
+
     const params = new URLSearchParams({
         amount: String(amount),
         remark: '',
-        couponId: '',
+        couponId,
     })
 
     try {
