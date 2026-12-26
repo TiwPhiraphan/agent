@@ -1689,7 +1689,7 @@ export default function CreateOrderPage() {
                     <div className="sm:col-span-2 lg:col-span-1">
                         <span className="mb-1 block text-xs font-semibold text-slate-700">ประกันพัสดุ (มูลค่าสินค้า)</span>
                         <div className="flex items-center gap-2">
-                            <label className="flex h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
+                            <label className="flex h-9.5 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
                                 <input
                                     type="checkbox"
                                     disabled={isCatcherLocked}
