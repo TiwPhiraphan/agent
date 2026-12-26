@@ -90,7 +90,22 @@ import type { Result as PackageInfoResult } from '../types/mysave/package-info'
 
 const MYSAVE_BASE = 'https://api.mysave.co/express_v2'
 const MALIN_QUOTE_URL = 'https://thaipost.maskflow.online/api/rates/quote'
+const MALIN_COD_FEE_RATE: Record<string, number> = {
+    FLASH: 0.02,
+    THAIPOST: 0.0321,
+}
 const VALID_EXPRESS_CODES = new Set(['', 'FLASH', 'KEX', 'THAIPOST'])
+
+function roundMoney(value: number): number {
+    return Math.round(value * 100) / 100
+}
+
+function computeMalinCodFee(express: MalinExpressCode, codAmount: number, mysaveCodServiceTotal: number): number {
+    if (codAmount <= 0 && mysaveCodServiceTotal <= 0) return 0
+    const rate = MALIN_COD_FEE_RATE[express]
+    if (!rate || codAmount <= 0) return Math.ceil(mysaveCodServiceTotal)
+    return Math.min(Math.ceil(mysaveCodServiceTotal), Math.ceil(roundMoney(codAmount * rate)))
+}
 
 type MalinExpressCode = 'KEX' | 'FLASH' | 'THAIPOST' | 'FLASHBULKY' | 'FLASHFRUIT'
 
@@ -1232,10 +1247,22 @@ mysave.post('/freight/query', async (ctx) => {
                 const prices = await fetchMalinShopPrices(quoteItems)
                 if (prices && Array.isArray(result.data)) {
                     const options = result.data
+                    const codAmount = Number(body.codAmount || 0)
                     quoteIndices.forEach((dataIdx, qIdx) => {
-                        const p = prices[qIdx]
-                        if (typeof p === 'number' && p > 0) {
-                            options[dataIdx].shopPrice = p
+                        const shopFreight = prices[qIdx]
+                        if (typeof shopFreight === 'number' && shopFreight > 0) {
+                            const opt = options[dataIdx]
+                            const express = quoteItems[qIdx].express
+                            const mysaveCodTotal =
+                                Number(opt.userCodServiceFee || 0) + Number(opt.userCodServiceTaxFee || 0)
+                            const codFee = computeMalinCodFee(express, codAmount, mysaveCodTotal)
+                            const extras =
+                                Number(opt.userFuelFee || 0) +
+                                Number(opt.userRemoteServiceFee || 0) +
+                                Number(opt.userSpeedFee || 0) +
+                                Number(opt.userInsuranceFee || 0) +
+                                Number(opt.userInsuranceTaxFee || 0)
+                            opt.shopPrice = roundMoney(shopFreight + codFee + extras)
                         }
                     })
                 }
@@ -1359,9 +1386,20 @@ mysave.post('/cashcounter/order-list', async (ctx) => {
             if (prices && result.data) {
                 const orders = result.data.cashCounterOrderList
                 quoteIndices.forEach((orderIdx, qIdx) => {
-                    const p = prices[qIdx]
-                    if (typeof p === 'number' && p > 0) {
-                        orders[orderIdx].shopPrice = p
+                    const shopFreight = prices[qIdx]
+                    if (typeof shopFreight === 'number' && shopFreight > 0) {
+                        const ord = orders[orderIdx]
+                        const express = quoteItems[qIdx].express
+                        const mysaveCodTotal =
+                            Number(ord.userCodServiceFee || 0) + Number(ord.userCodServiceTaxFee || 0)
+                        const codFee = computeMalinCodFee(express, Number(ord.codAmount || 0), mysaveCodTotal)
+                        const extras =
+                            Number(ord.userFuelFee || 0) +
+                            Number(ord.userRemoteServiceFee || 0) +
+                            Number(ord.userSpeedFee || 0) +
+                            Number(ord.userInsuranceFee || 0) +
+                            Number(ord.userInsuranceTaxFee || 0)
+                        ord.shopPrice = roundMoney(shopFreight + codFee + extras)
                     }
                 })
             }
