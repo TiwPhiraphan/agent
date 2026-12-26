@@ -1096,10 +1096,11 @@ export default function CreateOrderPage() {
     }
 
     const handleCheckout = async (orderIds?: string[]) => {
-        const targetIds =
-            orderIds ?? catcherOrders.filter((o) => o.payStatus !== 2).map((o) => o.counterOrderId || o.id)
+        const allIds = catcherOrders.map((o) => o.counterOrderId || o.id)
+        const unpaidIds = catcherOrders.filter((o) => o.payStatus !== 2).map((o) => o.counterOrderId || o.id)
+        const targetIds = orderIds ?? (unpaidIds.length > 0 ? unpaidIds : allIds)
         if (targetIds.length === 0) {
-            showToast('error', 'ไม่มีรายการที่รอชำระเงิน')
+            showToast('error', 'ไม่มีรายการพัสดุในบิล')
             return
         }
         setCheckingOut(true)
@@ -1219,9 +1220,11 @@ export default function CreateOrderPage() {
     }
 
     const isCatcherPaid = catcherPayStatus === 2
+    const allOrderIds = catcherOrders.map((o) => o.counterOrderId || o.id)
     const unpaidOrderIds = catcherOrders
         .filter((o) => o.payStatus !== 2)
         .map((o) => o.counterOrderId || o.id)
+    const checkoutOrderIds = unpaidOrderIds.length > 0 ? unpaidOrderIds : allOrderIds
     const totalPriceDisplay =
         counterPrice?.userTotalFee ?? catcherOrders.reduce((sum, o) => sum + Number(o.userPayFee || 0), 0)
 
@@ -2679,8 +2682,8 @@ export default function CreateOrderPage() {
                         {!isCatcherPaid && (
                             <button
                                 type="button"
-                                disabled={checkingOut || unpaidOrderIds.length === 0}
-                                onClick={() => void handleCheckout(unpaidOrderIds)}
+                                disabled={checkingOut || catcherOrders.length === 0}
+                                onClick={() => void handleCheckout(checkoutOrderIds)}
                                 className="rounded-xl bg-[#168579] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {checkingOut ? 'กำลังชำระเงิน...' : 'ชำระเงิน'}
