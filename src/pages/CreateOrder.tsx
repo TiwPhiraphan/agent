@@ -1095,7 +1095,7 @@ export default function CreateOrderPage() {
         showToast('success', 'โหลดข้อมูลออเดอร์เพื่อแก้ไขแล้ว กรุณาคำนวณราคาและดับเบิ้ลคลิกเพื่อบันทึกทับ')
     }
 
-    const handleCheckout = async (orderIds?: string[]) => {
+    const handleCheckout = async (orderIds?: string[], isNeedSplit = 1) => {
         const allIds = catcherOrders.map((o) => o.counterOrderId || o.id)
         const unpaidIds = catcherOrders.filter((o) => o.payStatus !== 2).map((o) => o.counterOrderId || o.id)
         const targetIds = orderIds ?? (unpaidIds.length > 0 ? unpaidIds : allIds)
@@ -1112,6 +1112,7 @@ export default function CreateOrderPage() {
                 body: JSON.stringify({
                     cashCounterId: activeCatcherId,
                     counterOrderIdList: targetIds,
+                    isNeedSplit,
                     senderMobile: sender.mobile,
                     senderName: sender.name,
                     senderPct: `${sender.district}-${sender.city}-${sender.province}-${sender.postCode}`,
@@ -2459,7 +2460,7 @@ export default function CreateOrderPage() {
                                                                         label="ชำระเงินรายการนี้"
                                                                         tone="primary"
                                                                         disabled={checkingOut}
-                                                                        onClick={() => void handleCheckout([orderId])}
+                                                                        onClick={() => void handleCheckout([orderId], 0)}
                                                                     >
                                                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
                                                                             <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -2590,7 +2591,7 @@ export default function CreateOrderPage() {
                                                     <button
                                                         type="button"
                                                         disabled={checkingOut}
-                                                        onClick={() => void handleCheckout([orderId])}
+                                                        onClick={() => void handleCheckout([orderId], 0)}
                                                         className="rounded-lg bg-[#168579] px-3 py-1.5 font-semibold text-white"
                                                     >
                                                         ชำระเงิน
@@ -2683,7 +2684,7 @@ export default function CreateOrderPage() {
                             <button
                                 type="button"
                                 disabled={checkingOut || catcherOrders.length === 0}
-                                onClick={() => void handleCheckout(checkoutOrderIds)}
+                                onClick={() => void handleCheckout(checkoutOrderIds, 1)}
                                 className="rounded-xl bg-[#168579] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {checkingOut ? 'กำลังชำระเงิน...' : 'ชำระเงิน'}
