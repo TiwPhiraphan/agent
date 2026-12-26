@@ -56,6 +56,8 @@
 │   ├── assets/
 │   │   └── mobile-login.svg   # Login page illustration
 │   ├── components/
+│   │   ├── create-order/
+│   │   │   └── modals.tsx     # Create Order modals (BoxSize, CodItem, Agreement, Recall, OrderDetail)
 │   │   ├── QrScannerModal.tsx # Camera QR-only scanner modal (jsQR, TH-prefixed filter)
 │   │   └── TopUpModal.tsx     # PromptPay QR wallet top-up & recharge history modal
 │   ├── hooks/
@@ -65,7 +67,7 @@
 │   ├── lib/
 │   │   └── format.ts          # Currency/balance formatting helper (formatBalance)
 │   ├── pages/
-│   │   ├── CreateOrder.tsx    # /create-order (placeholder)
+│   │   ├── CreateOrder.tsx    # /create-order — Multi-catcher order creation, freight comparison & checkout
 │   │   ├── DropOff.tsx        # /drop-off — FLASH Drop-Off scanner, staging, pre-pickup, confirm, label print & history
 │   │   ├── Home.tsx           # / — Daily & monthly shipping dashboard
 │   │   ├── Login.tsx          # /login — Admin sign-in page
@@ -91,6 +93,7 @@
         ├── shipping-report.ts # Shared types for /api/reports/shipping
         └── mysave/            # Request/response type definitions for Mysave API endpoints
             ├── cashcounter-analysis.ts
+            ├── create-order.ts
             ├── drop-off.ts
             ├── info.ts
             ├── login.ts
@@ -217,11 +220,14 @@ Defined in `cloudflare.config.ts` and typed in `worker/types/bindings.ts`:
   4. **พัสดุที่คูเรียร์รับแล้ว** (`pkgStatus: 4`): Filterable table (`pno`, `srcName`, `dstName`, date range, `pageSize`) ordered by tracking number, date, platform, sender phone, sender, receiver, product category, and icon-only detail action.
 - **Files**: `src/pages/DropOff.tsx`, `src/components/QrScannerModal.tsx`, `worker/routes/mysave.ts`, `worker/types/mysave/drop-off.ts`
 
-### 5.7 Placeholder Pages & Prepared Upstream Types
-These routes are registered in `src/router.tsx` and linked in `AppLayout.tsx`, currently rendering placeholder screens:
-- **Create Order (`/create-order`)**: `src/pages/CreateOrder.tsx` (placeholder)
-- **Unused / Prepared Mysave Type Definitions** (ready for future routes/features):
-  - `worker/types/mysave/package-info.ts` (`GET .../agentBillPkg/getByPkgNum`)
+### 5.7 Create Order & Catcher (`/create-order`)
+- **Multi-Catcher Management**: Create and switch between customer bills (`cashCounterId`, persisted in `localStorage`), lock editing once checked out (`payStatus === 2`), and sync live order lists & pricing.
+- **STEP 1 ผู้ส่ง (Sender)**: Mobile search dropdown (`POST /api/mysave/address-search` type `0` + `GET /api/mysave/user-cert-list`), region search (`GET /api/mysave/region-search`), ID card input, persistent across orders until a new catcher is added, and auto-synced to catcher via `POST /api/mysave/cashcounter/update-sender`.
+- **STEP 2 ผู้รับ (Receiver)**: Mobile search dropdown (`POST /api/mysave/address-search` type `1`), region search, `ผู้รับคนเดียวกัน` lock toggle, and `ล้างข้อมูลผู้รับ` button.
+- **STEP 3 พัสดุ (Parcel)**: Product category (`GET /api/mysave/article-category`), dimensions with `BoxSizeModal` (`POST /api/mysave/express-size/list`), 3-decimal weight, COD with required `CodItemModal` & `GET /api/mysave/cod-info`, parcel remarks, insurance value toggle, required condition confirmation, and optional SPEED service with required terms acceptance.
+- **STEP 4 คำนวณราคา**: `POST /api/mysave/freight/query` with configurable column visibility (carrier, price, cost, profit, duration, terms) and double-click (or button) to add/update order in catcher (`POST /api/mysave/cashcounter/save-pkg`).
+- **Catcher Table & Checkout**: Displays carrier, tracking number, price, payment/print status, weight/dimensions, receiver info, and row actions (unpaid: single pay, edit, delete via `POST /api/mysave/cashcounter/delete-order`; paid: print label via `POST /api/mysave/cashcounter/print-label-by-pno`, detail modal via `GET /api/mysave/package-info`, recall via `POST /api/mysave/package-cancel`). Footer supports `ราคารวม`, `ชำระเงิน` (`POST /api/mysave/cashcounter/checkout`), `พิมพ์ใบเสร็จ` (`POST /api/mysave/print-receipt`), and `พิมพ์ใบปะหน้า (รวมทั้งหมด)` (`POST /api/mysave/cashcounter/print-waybill`).
+- **Files**: `src/pages/CreateOrder.tsx`, `src/components/create-order/modals.tsx`, `worker/routes/mysave.ts`, `worker/types/mysave/create-order.ts`
 
 ---
 
@@ -250,6 +256,25 @@ All endpoints except `/api/auth/login`, `/api/auth/logout`, and `/api/auth/check
 | `POST` | `/api/mysave/drop-off/print` | `worker/routes/mysave.ts` | `POST .../dropOff/printDropOffOrder` |
 | `GET` | `/api/mysave/recharge-qr` | `worker/routes/mysave.ts` | `GET .../agentBillRecharge/recharge` (binary image) |
 | `GET` | `/api/mysave/recharge-check` | `worker/routes/mysave.ts` | `GET .../agentBillRecharge/gbpay/queryPaymentResult` |
+| `GET` | `/api/mysave/user-cert-list` | `worker/routes/mysave.ts` | `GET .../user/cert/getUserCertList` |
+| `GET` | `/api/mysave/user-cert` | `worker/routes/mysave.ts` | `GET .../user/cert/getUserCert` |
+| `POST` | `/api/mysave/address-search` | `worker/routes/mysave.ts` | `POST .../agentUserAddress/v2/recv_send_address` |
+| `GET` | `/api/mysave/region-search` | `worker/routes/mysave.ts` | `GET .../regin/getReginListByKeyWords` |
+| `GET` | `/api/mysave/article-category` | `worker/routes/mysave.ts` | `GET .../regin/getArticleCategory` |
+| `POST` | `/api/mysave/express-size/list` | `worker/routes/mysave.ts` | `POST .../agentExpressSize/getList` |
+| `GET` | `/api/mysave/cod-info` | `worker/routes/mysave.ts` | `GET .../user/cert/getCodInfoByMobileAndExpressCode` |
+| `POST` | `/api/mysave/freight/query` | `worker/routes/mysave.ts` | `POST .../agentFreightDiscount/queryAgentFreightList` |
+| `POST` | `/api/mysave/cashcounter/add` | `worker/routes/mysave.ts` | `POST .../cashcounter/addCashCounter` |
+| `POST` | `/api/mysave/cashcounter/update-sender` | `worker/routes/mysave.ts` | `POST .../cashcounter/updateAgentCounterSender` |
+| `POST` | `/api/mysave/cashcounter/save-pkg` | `worker/routes/mysave.ts` | `POST .../cashcounter/saveOrUpdatePkgInfo` |
+| `POST` | `/api/mysave/cashcounter/order-list` | `worker/routes/mysave.ts` | `POST .../cashcounter/getCashCounterOrderList` |
+| `GET` | `/api/mysave/cashcounter/detail` | `worker/routes/mysave.ts` | `GET .../cashcounter/getCounterDetail` |
+| `POST` | `/api/mysave/cashcounter/query-price` | `worker/routes/mysave.ts` | `POST .../cashcounter/queryCounterPrice` |
+| `POST` | `/api/mysave/cashcounter/delete-order` | `worker/routes/mysave.ts` | `POST .../cashcounter/deleteOrder` |
+| `POST` | `/api/mysave/cashcounter/checkout` | `worker/routes/mysave.ts` | `POST .../cashcounter/createParcelAndPayOrder` |
+| `POST` | `/api/mysave/cashcounter/print-waybill` | `worker/routes/mysave.ts` | `POST .../cashcounter/printPkgWayBill` |
+| `POST` | `/api/mysave/cashcounter/print-label-by-pno` | `worker/routes/mysave.ts` | `POST .../express/printPkgWayBillByPno/V2` |
+| `GET` | `/api/mysave/package-info` | `worker/routes/mysave.ts` | `GET .../agentBillPkg/getByPkgNum` |
 | `GET` | `/api/reports/shipping` | `worker/routes/reports.ts` | PostgreSQL `get_shipping_report('day' \| 'month', date)` via `HYPERDRIVE` with auto-fallback to `POSTGRES_URL` (TLS) |
 
 ---

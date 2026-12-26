@@ -2,6 +2,7 @@
 
 export type Payload = {
     cashCounterId: string // pkg -> batchNum
+    counterOrderIdList?: string[]
 }
 
 export type Result = {

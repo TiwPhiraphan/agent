@@ -57,6 +57,35 @@ import type {
     QueryUnPickPkgListResult,
 } from '../types/mysave/drop-off'
 
+import type {
+    AddCashCounterResult,
+    AddressSearchPayload,
+    AddressSearchResult,
+    ArticleCategoryResult,
+    CashCounterOrderListResult,
+    CheckoutCounterPayload,
+    CheckoutCounterResult,
+    CodInfoResult,
+    CounterDetailResult,
+    DeleteCounterOrderPayload,
+    DeleteCounterOrderResult,
+    ExpressSizeListPayload,
+    ExpressSizeListResult,
+    PrintUrlResult,
+    PrintWayBillPayload,
+    QueryCounterPriceResult,
+    QueryFreightPayload,
+    QueryFreightResult,
+    RegionSearchResult,
+    SaveOrUpdatePkgPayload,
+    SaveOrUpdatePkgResult,
+    UpdateCounterSenderPayload,
+    UpdateCounterSenderResult,
+    UserCertListResult,
+    UserCertResult,
+} from '../types/mysave/create-order'
+import type { Result as PackageInfoResult } from '../types/mysave/package-info'
+
 const MYSAVE_BASE = 'https://api.mysave.co/express_v2'
 const VALID_EXPRESS_CODES = new Set(['', 'FLASH', 'KEX', 'THAIPOST'])
 const PACKAGE_COUNT_EXPRESS_GROUPS: Array<{
@@ -460,7 +489,16 @@ mysave.post('/print-receipt', async (ctx) => {
         )
     }
 
-    const payload: PrintReceiptPayload = { cashCounterId }
+    const counterOrderIdList = Array.isArray(body?.counterOrderIdList)
+        ? body.counterOrderIdList
+              .filter((id): id is string => typeof id === 'string')
+              .map((id) => id.trim())
+              .filter(Boolean)
+        : undefined
+
+    const payload: PrintReceiptPayload = counterOrderIdList && counterOrderIdList.length > 0
+        ? { cashCounterId, counterOrderIdList }
+        : { cashCounterId }
     const result = await fetchMysave<PrintReceiptPayload, PrintReceiptResult>(
         ctx,
         'POST',
@@ -989,6 +1027,372 @@ mysave.post('/drop-off/print', async (ctx) => {
         { signal: AbortSignal.timeout(20_000) },
     )
     return forwardJsonResult(ctx, result, 'ไม่สามารถสร้างไฟล์ใบปะหน้า Drop-Off ได้')
+})
+
+// ==========================================
+// Create Order & CashCounter (Catcher) Routes
+// ==========================================
+
+mysave.get('/user-cert-list', async (ctx) => {
+    const mobile = (ctx.req.query('mobile') ?? '').trim()
+    if (!mobile) {
+        return ctx.json({ code: 400, msg: 'กรุณาระบุเบอร์โทรศัพท์', data: null }, 400)
+    }
+    const result = await fetchMysave<{ mobile: string }, UserCertListResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/user/cert/getUserCertList`,
+        { mobile },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถค้นหาข้อมูลบัตรประชาชนผู้ส่งได้')
+})
+
+mysave.get('/user-cert', async (ctx) => {
+    const mobile = (ctx.req.query('mobile') ?? '').trim()
+    if (!mobile) {
+        return ctx.json({ code: 400, msg: 'กรุณาระบุเบอร์โทรศัพท์', data: null }, 400)
+    }
+    const result = await fetchMysave<{ mobile: string }, UserCertResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/user/cert/getUserCert`,
+        { mobile },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถค้นหาข้อมูลบัตรประชาชนผู้ส่งได้')
+})
+
+mysave.post('/address-search', async (ctx) => {
+    const body = await ctx.req.json<Partial<AddressSearchPayload>>().catch(() => null)
+    const mobile = typeof body?.mobile === 'string' ? body.mobile.trim() : ''
+    const type = body?.type === 0 || body?.type === 1 ? body.type : 0
+    if (!mobile) {
+        return ctx.json({ code: 400, msg: 'กรุณาระบุเบอร์โทรศัพท์', data: null }, 400)
+    }
+    const payload: AddressSearchPayload = {
+        mobile,
+        pageIndex: typeof body?.pageIndex === 'number' && body.pageIndex > 0 ? body.pageIndex : 1,
+        pageSize: typeof body?.pageSize === 'number' && body.pageSize > 0 ? Math.min(body.pageSize, 50) : 10,
+        type,
+    }
+    const result = await fetchMysave<AddressSearchPayload, AddressSearchResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/agentUserAddress/v2/recv_send_address`,
+        payload,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถค้นหาสมุดที่อยู่ได้')
+})
+
+mysave.get('/region-search', async (ctx) => {
+    const searchKey = (ctx.req.query('searchKey') ?? '').trim()
+    if (!searchKey) {
+        return ctx.json({ code: 200, msg: 'ดำเนินการสำเร็จ', data: [] })
+    }
+    const result = await fetchMysave<{ searchKey: string }, RegionSearchResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/regin/getReginListByKeyWords`,
+        { searchKey },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถค้นหาพื้นที่บริการได้')
+})
+
+mysave.get('/article-category', async (ctx) => {
+    const result = await fetchMysave<{ country: string; category: number }, ArticleCategoryResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/regin/getArticleCategory`,
+        { country: 'TH', category: 0 },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดประเภทสินค้าได้')
+})
+
+mysave.post('/express-size/list', async (ctx) => {
+    const body = await ctx.req.json<Partial<ExpressSizeListPayload>>().catch(() => null)
+    const payload: ExpressSizeListPayload = {
+        pageIndex: typeof body?.pageIndex === 'number' && body.pageIndex > 0 ? body.pageIndex : 1,
+        pageSize: typeof body?.pageSize === 'number' && body.pageSize > 0 ? Math.min(body.pageSize, 50) : 10,
+        total: typeof body?.total === 'number' ? body.total : 0,
+        sizeDescribe: typeof body?.sizeDescribe === 'string' ? body.sizeDescribe.trim() : '',
+    }
+    const result = await fetchMysave<ExpressSizeListPayload, ExpressSizeListResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/agentExpressSize/getList`,
+        payload,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดขนาดกล่องได้')
+})
+
+mysave.get('/cod-info', async (ctx) => {
+    const q = ctx.req.query()
+    if (!q.mobile || !q.expressCode) {
+        return ctx.json({ code: 400, msg: 'กรุณาระบุเบอร์โทรศัพท์และขนส่ง', data: null }, 400)
+    }
+    const result = await fetchMysave<Record<string, string | undefined>, CodInfoResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/user/cert/getCodInfoByMobileAndExpressCode`,
+        q,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถตรวจสอบบัญชี COD ได้')
+})
+
+mysave.post('/freight/query', async (ctx) => {
+    const body = await ctx.req.json<QueryFreightPayload>().catch(() => null)
+    if (!body || !body.srcPostCode || !body.recPostCode || !body.weight) {
+        return ctx.json({ code: 400, msg: 'กรุณากรอกข้อมูลผู้ส่ง ผู้รับ และน้ำหนักพัสดุให้ครบถ้วน', data: null }, 400)
+    }
+    const result = await fetchMysave<QueryFreightPayload, QueryFreightResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/agentFreightDiscount/queryAgentFreightList`,
+        body,
+        { signal: AbortSignal.timeout(25_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถคำนวณค่าขนส่งได้')
+})
+
+mysave.post('/cashcounter/add', async (ctx) => {
+    const result = await fetchMysave<{ reference: number }, AddCashCounterResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/addCashCounter`,
+        { reference: 1 },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถสร้าง Catcher ใหม่ได้')
+})
+
+mysave.post('/cashcounter/update-sender', async (ctx) => {
+    const body = await ctx.req.json<UpdateCounterSenderPayload>().catch(() => null)
+    if (!body?.cashCounterId || !body.senderMobile || !body.senderName) {
+        return ctx.json({ code: 400, msg: 'ข้อมูลผู้ส่งหรือรหัส Catcher ไม่ครบถ้วน', data: null }, 400)
+    }
+    const result = await fetchMysave<UpdateCounterSenderPayload, UpdateCounterSenderResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/updateAgentCounterSender`,
+        body,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถอัปเดตข้อมูลผู้ส่งใน Catcher ได้')
+})
+
+mysave.post('/cashcounter/save-pkg', async (ctx) => {
+    const body = await ctx.req.json<SaveOrUpdatePkgPayload>().catch(() => null)
+    if (!body?.cashCounterId || !body.expressCode) {
+        return ctx.json({ code: 400, msg: 'ข้อมูลพัสดุไม่ครบถ้วน', data: null }, 400)
+    }
+    const result = await fetchMysave<SaveOrUpdatePkgPayload, SaveOrUpdatePkgResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/saveOrUpdatePkgInfo`,
+        body,
+        { signal: AbortSignal.timeout(20_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถบันทึกรายการพัสดุเข้า Catcher ได้')
+})
+
+mysave.post('/cashcounter/order-list', async (ctx) => {
+    const body = await ctx.req.json<{ cashCounterId?: string; searchWord?: string }>().catch(() => null)
+    const cashCounterId = typeof body?.cashCounterId === 'string' ? body.cashCounterId.trim() : ''
+    if (!cashCounterId) {
+        return ctx.json({ code: 400, msg: 'ไม่พบรหัส Catcher', data: null }, 400)
+    }
+    const result = await fetchMysave<
+        { cashCounterId: string; isShow: number; searchWord: string },
+        CashCounterOrderListResult
+    >(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/getCashCounterOrderList`,
+        {
+            cashCounterId,
+            isShow: 1,
+            searchWord: typeof body?.searchWord === 'string' ? body.searchWord.trim() : '',
+        },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายการใน Catcher ได้')
+})
+
+mysave.get('/cashcounter/detail', async (ctx) => {
+    const cashCounterId = (ctx.req.query('cashCounterId') ?? '').trim()
+    if (!cashCounterId) {
+        return ctx.json({ code: 400, msg: 'ไม่พบรหัส Catcher', data: null }, 400)
+    }
+    const result = await fetchMysave<{ cashCounterId: string }, CounterDetailResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/cashcounter/getCounterDetail`,
+        { cashCounterId },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายละเอียด Catcher ได้')
+})
+
+mysave.post('/cashcounter/query-price', async (ctx) => {
+    const body = await ctx.req
+        .json<{ cashCounterId?: string; counterOrderIdList?: string[] }>()
+        .catch(() => null)
+    const cashCounterId = typeof body?.cashCounterId === 'string' ? body.cashCounterId.trim() : ''
+    if (!cashCounterId) {
+        return ctx.json({ code: 400, msg: 'ไม่พบรหัส Catcher', data: null }, 400)
+    }
+    const result = await fetchMysave<
+        { cashCounterId: string; counterOrderIdList: string[] },
+        QueryCounterPriceResult
+    >(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/queryCounterPrice`,
+        {
+            cashCounterId,
+            counterOrderIdList: Array.isArray(body?.counterOrderIdList) ? body.counterOrderIdList : [],
+        },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถคำนวณราคารวม Catcher ได้')
+})
+
+mysave.post('/cashcounter/delete-order', async (ctx) => {
+    const body = await ctx.req.json<Partial<DeleteCounterOrderPayload>>().catch(() => null)
+    const deleteOrderId = Array.isArray(body?.deleteOrderId)
+        ? body.deleteOrderId.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        : []
+    if (deleteOrderId.length === 0) {
+        return ctx.json({ code: 400, msg: 'กรุณาระบุรายการที่ต้องการลบ', data: null }, 400)
+    }
+    const result = await fetchMysave<DeleteCounterOrderPayload, DeleteCounterOrderResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/deleteOrder`,
+        {
+            deleteOrderId,
+            cancelReason: typeof body?.cancelReason === 'string' ? body.cancelReason : '',
+        },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถลบรายการพัสดุได้')
+})
+
+mysave.post('/cashcounter/checkout', async (ctx) => {
+    const body = await ctx.req.json<Partial<CheckoutCounterPayload>>().catch(() => null)
+    if (!body?.cashCounterId || !Array.isArray(body.counterOrderIdList) || body.counterOrderIdList.length === 0) {
+        return ctx.json({ code: 400, msg: 'กรุณาเลือกรายการที่ต้องการชำระเงิน', data: null }, 400)
+    }
+    const agentResult = await resolveAgentId(ctx)
+    if (!agentResult.ok) return agentResult.response
+
+    const payload: CheckoutCounterPayload = {
+        senderMobile: body.senderMobile ?? '',
+        senderName: body.senderName ?? '',
+        senderPct: body.senderPct ?? '',
+        senderPostCode: body.senderPostCode ?? '',
+        senderCertType: body.senderCertType ?? 1,
+        senderAddress: body.senderAddress ?? '',
+        senderDistrict: body.senderDistrict ?? '',
+        senderCity: body.senderCity ?? '',
+        senderProvince: body.senderProvince ?? '',
+        senderAreaCode: body.senderAreaCode ?? '',
+        senderTaxNum: body.senderTaxNum ?? '',
+        cashCounterId: body.cashCounterId,
+        senderEmail: body.senderEmail ?? '',
+        isEdit: false,
+        showSenderPhone: body.showSenderPhone ?? true,
+        showSenderTax: body.showSenderTax ?? false,
+        showSenderAddress: body.showSenderAddress ?? true,
+        showPromotionText: 1,
+        showPromotionLink: 1,
+        showStoreTax: 1,
+        showStoreName: 1,
+        showStorePhone: 1,
+        showStoreDistrict: 1,
+        showStoreAddress: 1,
+        promotionText: '',
+        promotionLink: '',
+        receiptSize: body.receiptSize ?? '58',
+        agentId: agentResult.agentId,
+        senderIdCardPic: '',
+        counterOrderIdList: body.counterOrderIdList,
+        hasUserDiscount: 0,
+        userCounterDiscountType: '1',
+        userCounterDiscount: 0,
+        agentReceiveFee: 0,
+        agentChargeFee: 0,
+        sendReceipt: false,
+        isNeedSplit: 0,
+        userPayWay: 1,
+    }
+    const result = await fetchMysave<CheckoutCounterPayload, CheckoutCounterResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/createParcelAndPayOrder`,
+        payload,
+        { signal: AbortSignal.timeout(45_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถชำระเงินและสร้างออเดอร์ได้')
+})
+
+mysave.post('/cashcounter/print-waybill', async (ctx) => {
+    const body = await ctx.req.json<Partial<PrintWayBillPayload>>().catch(() => null)
+    const cashCounterId = typeof body?.cashCounterId === 'string' ? body.cashCounterId.trim() : ''
+    if (!cashCounterId) {
+        return ctx.json({ code: 400, msg: 'ไม่พบรหัส Catcher สำหรับพิมพ์ใบปะหน้า', data: null }, 400)
+    }
+    const payload: PrintWayBillPayload = {
+        cashCounterId,
+        counterOrderIdList: Array.isArray(body?.counterOrderIdList) ? body.counterOrderIdList : [],
+    }
+    const result = await fetchMysave<PrintWayBillPayload, PrintUrlResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/printPkgWayBill`,
+        payload,
+        { signal: AbortSignal.timeout(30_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถสร้างใบปะหน้ารวมของ Catcher ได้')
+})
+
+mysave.post('/cashcounter/print-label-by-pno', async (ctx) => {
+    const body = await ctx.req.json<{ pnos?: string[] }>().catch(() => null)
+    const pnos = Array.isArray(body?.pnos)
+        ? body.pnos.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+        : []
+    if (pnos.length === 0) {
+        return ctx.json({ code: 400, msg: 'ไม่พบเลขพัสดุสำหรับพิมพ์ใบปะหน้า', data: null }, 400)
+    }
+    const result = await fetchMysave<string[], PrintUrlResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/express/printPkgWayBillByPno/V2`,
+        pnos,
+        { signal: AbortSignal.timeout(30_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถพิมพ์ใบปะหน้าพัสดุได้')
+})
+
+mysave.get('/package-info', async (ctx) => {
+    const expressPkgNum = (ctx.req.query('expressPkgNum') ?? '').trim()
+    if (!expressPkgNum) {
+        return ctx.json({ code: 400, msg: 'กรุณาระบุเลขพัสดุ', data: null }, 400)
+    }
+    const result = await fetchMysave<{ expressPkgNum: string }, PackageInfoResult>(
+        ctx,
+        'GET',
+        `${MYSAVE_BASE}/agentBillPkg/getByPkgNum`,
+        { expressPkgNum },
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายละเอียดพัสดุได้')
 })
 
 export default mysave

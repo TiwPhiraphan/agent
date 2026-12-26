@@ -30,3 +30,7 @@ dist-ssr
 .env*
 !.env.example
 .cloudflare/
+
+# AI
+.agent
+.agents
