@@ -891,7 +891,7 @@ export default function CreateOrderPage() {
                         senderAreaCode: sender.areaCode,
                         senderTaxNum: sender.idCardNum?.trim() ?? '',
                         senderCertType: 1,
-                        senderPct: formatRegionLabel(sender),
+                        senderPct: `${sender.district}-${sender.city}-${sender.province}-${sender.postCode}`,
                     }),
                 }).then((r) => r.json())) as UpdateCounterSenderResult
                 if (senderRes.code === 200) {
@@ -1113,7 +1113,7 @@ export default function CreateOrderPage() {
                     counterOrderIdList: targetIds,
                     senderMobile: sender.mobile,
                     senderName: sender.name,
-                    senderPct: formatRegionLabel(sender),
+                    senderPct: `${sender.district}-${sender.city}-${sender.province}-${sender.postCode}`,
                     senderPostCode: sender.postCode,
                     senderCertType: 1,
                     senderAddress: sender.address,
@@ -1127,7 +1127,7 @@ export default function CreateOrderPage() {
 
             if (res.code === 200 && res.data?.result) {
                 showToast('success', 'ชำระเงินและสร้างออเดอร์สำเร็จ!')
-                await Promise.all([loadCatcherData(activeCatcherId), infoStore.fetch()])
+                await Promise.all([loadCatcherData(activeCatcherId, catcherSearch), infoStore.fetch()])
             } else {
                 const firstErr = res.data?.orderList?.find((o) => o.errorMsg)?.errorMsg
                 showToast('error', firstErr || res.msg || 'ไม่สามารถชำระเงินได้')

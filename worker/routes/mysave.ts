@@ -1513,7 +1513,7 @@ mysave.post('/cashcounter/checkout', async (ctx) => {
         agentReceiveFee: 0,
         agentChargeFee: 0,
         sendReceipt: false,
-        isNeedSplit: 0,
+        isNeedSplit: body.isNeedSplit ?? 1,
         userPayWay: 1,
     }
     const result = await fetchMysave<CheckoutCounterPayload, CheckoutCounterResult>(
