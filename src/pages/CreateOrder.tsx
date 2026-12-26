@@ -85,6 +85,8 @@ const EMPTY_RECEIVER: AddressFormState = {
     areaCode: '',
 }
 
+const ALLOWED_STEP4_CARRIERS = new Set(['FLASH', 'FLASHFRUIT', 'THAIPOST', 'KEX', 'KERRY'])
+
 function ActionIcon({
     label,
     onClick,
@@ -664,10 +666,10 @@ export default function CreateOrderPage() {
         })
     }
 
-    // Sender mobile search
+    // Sender mobile search (> 6 digits)
     useEffect(() => {
         const q = sender.mobile.trim()
-        if (!senderDropdownOpen || q.length < 3) {
+        if (!senderDropdownOpen || q.length <= 6) {
             setSenderAddresses([])
             setSenderCerts([])
             return
@@ -697,10 +699,10 @@ export default function CreateOrderPage() {
         return () => clearTimeout(timer)
     }, [sender.mobile, senderDropdownOpen])
 
-    // Receiver mobile search
+    // Receiver mobile search (> 6 digits)
     useEffect(() => {
         const q = receiver.mobile.trim()
-        if (!recDropdownOpen || q.length < 3) {
+        if (!recDropdownOpen || q.length <= 6) {
             setRecAddresses([])
             return
         }
@@ -835,8 +837,11 @@ export default function CreateOrderPage() {
             })
             const json = (await res.json()) as QueryFreightResult
             if (json.code === 200 && Array.isArray(json.data)) {
-                setFreightList(json.data)
-                if (json.data.length === 0) {
+                const filtered = json.data.filter((f) =>
+                    ALLOWED_STEP4_CARRIERS.has((f.expressCode ?? '').trim().toUpperCase()),
+                )
+                setFreightList(filtered)
+                if (filtered.length === 0) {
                     showToast('error', 'ไม่พบขนส่งที่รองรับเส้นทาง/เงื่อนไขนี้')
                 }
             } else {
@@ -1141,6 +1146,10 @@ export default function CreateOrderPage() {
             }).then((r) => r.json())) as PrintUrlResult
             if (res.code === 200 && res.data?.url) {
                 window.open(res.data.url, '_blank', 'noopener,noreferrer')
+                setCatcherOrders((prev) =>
+                    prev.map((o) => (o.expressPkgNum === pno ? { ...o, printStatus: 1 } : o)),
+                )
+                void loadCatcherData(activeCatcherId, catcherSearch)
             } else {
                 showToast('error', res.msg || 'ไม่สามารถพิมพ์ใบปะหน้าได้')
             }
@@ -1162,6 +1171,10 @@ export default function CreateOrderPage() {
             }).then((r) => r.json())) as PrintUrlResult
             if (res.code === 200 && res.data?.url) {
                 window.open(res.data.url, '_blank', 'noopener,noreferrer')
+                setCatcherOrders((prev) =>
+                    prev.map((o) => (o.payStatus === 2 ? { ...o, printStatus: 1 } : o)),
+                )
+                void loadCatcherData(activeCatcherId, catcherSearch)
             } else {
                 showToast('error', res.msg || 'ไม่สามารถพิมพ์ใบปะหน้ารวมได้')
             }
@@ -1197,8 +1210,10 @@ export default function CreateOrderPage() {
         }
     }
 
-    const isCatcherPaid = catcherPayStatus === 2 && catcherOrders.length > 0
-    const hasUnpaidOrders = catcherPayStatus !== 2 && catcherOrders.some((o) => o.payStatus !== 2)
+    const isCatcherPaid = catcherPayStatus === 2
+    const unpaidOrderIds = catcherOrders
+        .filter((o) => o.payStatus !== 2)
+        .map((o) => o.counterOrderId || o.id)
     const totalPriceDisplay =
         counterPrice?.userTotalFee ?? catcherOrders.reduce((sum, o) => sum + Number(o.userPayFee || 0), 0)
 
@@ -1258,12 +1273,12 @@ export default function CreateOrderPage() {
                                     setSender((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
                                     setSenderDropdownOpen(true)
                                 }}
-                                placeholder="กรอกเบอร์มือถือเพื่อค้นหาอัตโนมัติ (3 ตัวขึ้นไป)"
+                                placeholder="กรอกเบอร์มือถือเพื่อค้นหาอัตโนมัติ (มากกว่า 6 หลัก)"
                                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
                             />
                             {senderDropdownOpen &&
                                 !isCatcherLocked &&
-                                sender.mobile.trim().length >= 3 &&
+                                sender.mobile.trim().length > 6 &&
                                 (senderSearching || senderAddresses.length > 0) && (
                                     <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
                                         {senderSearching ? (
@@ -1407,12 +1422,12 @@ export default function CreateOrderPage() {
                                     setReceiver((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
                                     setRecDropdownOpen(true)
                                 }}
-                                placeholder="กรอกเบอร์มือถือผู้รับเพื่อค้นหา (3 ตัวขึ้นไป)"
+                                placeholder="กรอกเบอร์มือถือผู้รับเพื่อค้นหา (มากกว่า 6 หลัก)"
                                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
                             />
                             {recDropdownOpen &&
                                 !isCatcherLocked &&
-                                receiver.mobile.trim().length >= 3 &&
+                                receiver.mobile.trim().length > 6 &&
                                 (recSearching || recAddresses.length > 0) && (
                                     <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
                                         {recSearching ? (
@@ -2653,12 +2668,12 @@ export default function CreateOrderPage() {
                             </>
                         )}
 
-                        {hasUnpaidOrders && (
+                        {!isCatcherPaid && (
                             <button
                                 type="button"
-                                disabled={checkingOut}
-                                onClick={() => void handleCheckout()}
-                                className="rounded-xl bg-[#168579] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#126E65] disabled:opacity-50"
+                                disabled={checkingOut || unpaidOrderIds.length === 0}
+                                onClick={() => void handleCheckout(unpaidOrderIds)}
+                                className="rounded-xl bg-[#168579] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {checkingOut ? 'กำลังชำระเงิน...' : 'ชำระเงิน'}
                             </button>
