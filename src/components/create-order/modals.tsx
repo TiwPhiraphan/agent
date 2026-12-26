@@ -32,6 +32,20 @@ export const PRODUCT_CATEGORIES: Array<{ code: number; name: string }> = [
 
 export const ITEM_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', 'ใหญ่', 'เล็ก'] as const
 
+export const COD_PRODUCT_NAMES = [
+    'โทรศัพท์มือถือ',
+    'อุปกรณ์เสริมมือถือ',
+    'อุปกรณ์ไอที',
+    'เสื้อผ้า',
+    'กระเป๋า / รองเท้า',
+    'เครื่องสำอาง / สกินแคร์',
+    'อาหารแห้ง / ขนม',
+    'อาหารเสริม',
+    'ของใช้ในบ้าน',
+    'อะไหล่รถยนต์',
+    'อื่นๆ',
+] as const
+
 export function BoxSizeModal({
     open,
     onClose,
@@ -241,14 +255,14 @@ export function CodItemModal({
     parcelWeight: number
     onSave: (updated: ParcelItemInput) => void
 }) {
-    const [name, setName] = useState(item.name || '.')
+    const [name, setName] = useState(item.name || 'อื่นๆ')
     const [size, setSize] = useState(item.size || 'M')
     const [color, setColor] = useState(item.color || 'ดำ')
     const [count, setCount] = useState(String(item.count || '1'))
 
     useEffect(() => {
         if (!open) return
-        setName(item.name || '.')
+        setName(item.name || 'อื่นๆ')
         setSize(item.size || 'M')
         setColor(item.color || 'ดำ')
         setCount(String(item.count || '1'))
@@ -259,7 +273,7 @@ export function CodItemModal({
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
         onSave({
-            name: name.trim() || '.',
+            name: name.trim() || 'อื่นๆ',
             category: categoryName,
             amount: String(codAmount),
             size,
@@ -298,10 +312,16 @@ export function CodItemModal({
                         <input
                             type="text"
                             required
+                            list="cod-product-names"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#168579]"
                         />
+                        <datalist id="cod-product-names">
+                            {COD_PRODUCT_NAMES.map((productName) => (
+                                <option key={productName} value={productName} />
+                            ))}
+                        </datalist>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">

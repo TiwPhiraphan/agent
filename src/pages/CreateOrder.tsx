@@ -316,7 +316,7 @@ export default function CreateOrderPage() {
     const [isSpeed, setIsSpeed] = useState(false)
     const [acceptSpeedTerms, setAcceptSpeedTerms] = useState(false)
     const [codItem, setCodItem] = useState<ParcelItemInput>({
-        name: '.',
+        name: 'อื่นๆ',
         category: 'ของใช้',
         amount: '0',
         size: 'M',
@@ -983,7 +983,7 @@ export default function CreateOrderPage() {
                     codVal > 0
                         ? [
                             {
-                                name: codItem.name.trim() || '.',
+                                name: codItem.name.trim() || 'อื่นๆ',
                                 category: selectedCategoryName,
                                 amount: String(codVal),
                                 size: codItem.size || 'M',
