@@ -1121,21 +1121,35 @@ export default function DropOffPage() {
                                 </button>
                             </form>
 
-                            <select
-                                value={receivedPageSize}
-                                onChange={(e) => {
-                                    setReceivedPageSize(Number(e.target.value))
-                                    setReceivedPage(1)
-                                }}
-                                className="rounded-xl border border-[#DCE9E7] bg-white px-2.5 py-2 text-xs font-medium text-slate-700 focus:border-[#168579] focus:outline-none"
-                                aria-label="จำนวนรายการต่อหน้า"
-                            >
-                                {PAGE_SIZES.map((size) => (
-                                    <option key={size} value={size}>
-                                        {size} / หน้า
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="relative">
+                                <select
+                                    value={receivedPageSize}
+                                    onChange={(e) => {
+                                        setReceivedPageSize(Number(e.target.value))
+                                        setReceivedPage(1)
+                                    }}
+                                    className="cursor-pointer appearance-none rounded-xl border border-[#DCE9E7] bg-white py-2 pr-8 pl-3 text-xs font-medium text-slate-700 focus:border-[#168579] focus:outline-none"
+                                    aria-label="จำนวนรายการต่อหน้า"
+                                >
+                                    {PAGE_SIZES.map((size) => (
+                                        <option key={size} value={size}>
+                                            {size} / หน้า
+                                        </option>
+                                    ))}
+                                </select>
+                                <span
+                                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400"
+                                    aria-hidden="true"
+                                >
+                                    <svg viewBox="0 0 20 20" fill="currentColor" className="size-4">
+                                        <path
+                                            fillRule="evenodd"
+                                            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                                            clipRule="evenodd"
+                                        />
+                                    </svg>
+                                </span>
+                            </div>
 
                             <button
                                 type="button"
@@ -1424,23 +1438,37 @@ export default function DropOffPage() {
                                 className="h-9 rounded-xl border-[#DCE9E7] bg-[#F4F8F7] px-3 text-xs text-slate-800"
                             />
                             <div className="flex items-center gap-2">
-                                <select
-                                    value={courierFilters.pageSize}
-                                    onChange={(e) =>
-                                        setCourierFilters((f) => ({
-                                            ...f,
-                                            pageSize: Number(e.target.value),
-                                        }))
-                                    }
-                                    aria-label="จำนวนรายการต่อหน้า"
-                                    className="rounded-xl border border-[#DCE9E7] bg-white px-2.5 py-2 text-xs font-medium text-slate-700 focus:border-[#168579] focus:outline-none"
-                                >
-                                    {PAGE_SIZES.map((size) => (
-                                        <option key={size} value={size}>
-                                            {size}
-                                        </option>
-                                    ))}
-                                </select>
+                                <div className="relative">
+                                    <select
+                                        value={courierFilters.pageSize}
+                                        onChange={(e) =>
+                                            setCourierFilters((f) => ({
+                                                ...f,
+                                                pageSize: Number(e.target.value),
+                                            }))
+                                        }
+                                        aria-label="จำนวนรายการต่อหน้า"
+                                        className="cursor-pointer appearance-none rounded-xl border border-[#DCE9E7] bg-white py-2 pr-8 pl-3 text-xs font-medium text-slate-700 focus:border-[#168579] focus:outline-none"
+                                    >
+                                        {PAGE_SIZES.map((size) => (
+                                            <option key={size} value={size}>
+                                                {size}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <span
+                                        className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400"
+                                        aria-hidden="true"
+                                    >
+                                        <svg viewBox="0 0 20 20" fill="currentColor" className="size-4">
+                                            <path
+                                                fillRule="evenodd"
+                                                d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                                                clipRule="evenodd"
+                                            />
+                                        </svg>
+                                    </span>
+                                </div>
                                 <button
                                     type="submit"
                                     className="flex-1 cursor-pointer rounded-xl bg-[#168579] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65]"

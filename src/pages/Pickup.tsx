@@ -664,16 +664,30 @@ export default function PickupPage() {
                     <form onSubmit={applyHistoryFilters} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <label className="text-xs font-semibold text-slate-600">
                             ขนส่ง
-                            <select
-                                value={draftFilters.expressCode}
-                                onChange={(event) => setDraftFilters((curr) => ({ ...curr, expressCode: event.target.value }))}
-                                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
-                            >
-                                <option value="">ทุกบริษัท</option>
-                                {CARRIERS.map((code) => (
-                                    <option key={code} value={code}>{code}</option>
-                                ))}
-                            </select>
+                            <span className="relative mt-1.5 block">
+                                <select
+                                    value={draftFilters.expressCode}
+                                    onChange={(event) => setDraftFilters((curr) => ({ ...curr, expressCode: event.target.value }))}
+                                    className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pr-9 pl-3 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
+                                >
+                                    <option value="">ทุกบริษัท</option>
+                                    {CARRIERS.map((code) => (
+                                        <option key={code} value={code}>{code}</option>
+                                    ))}
+                                </select>
+                                <span
+                                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400"
+                                    aria-hidden="true"
+                                >
+                                    <svg viewBox="0 0 20 20" fill="currentColor" className="size-4">
+                                        <path
+                                            fillRule="evenodd"
+                                            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                                            clipRule="evenodd"
+                                        />
+                                    </svg>
+                                </span>
+                            </span>
                         </label>
                         <div className="text-xs font-semibold text-slate-600">
                             <span>วันที่เริ่มต้น (ไม่บังคับ)</span>
@@ -703,15 +717,29 @@ export default function PickupPage() {
                         </div>
                         <label className="text-xs font-semibold text-slate-600">
                             แสดงต่อหน้า
-                            <select
-                                value={draftFilters.pageSize}
-                                onChange={(event) => setDraftFilters((curr) => ({ ...curr, pageSize: Number(event.target.value) }))}
-                                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
-                            >
-                                {PAGE_SIZES.map((size) => (
-                                    <option key={size} value={size}>{size}</option>
-                                ))}
-                            </select>
+                            <span className="relative mt-1.5 block">
+                                <select
+                                    value={draftFilters.pageSize}
+                                    onChange={(event) => setDraftFilters((curr) => ({ ...curr, pageSize: Number(event.target.value) }))}
+                                    className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pr-9 pl-3 text-sm font-normal text-slate-800 outline-hidden focus:border-[#168579] focus:ring-3 focus:ring-[#168579]/15"
+                                >
+                                    {PAGE_SIZES.map((size) => (
+                                        <option key={size} value={size}>{size}</option>
+                                    ))}
+                                </select>
+                                <span
+                                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400"
+                                    aria-hidden="true"
+                                >
+                                    <svg viewBox="0 0 20 20" fill="currentColor" className="size-4">
+                                        <path
+                                            fillRule="evenodd"
+                                            d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                                            clipRule="evenodd"
+                                        />
+                                    </svg>
+                                </span>
+                            </span>
                         </label>
                         <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
                             <button

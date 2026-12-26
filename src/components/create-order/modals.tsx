@@ -3,6 +3,7 @@ import type {
     CashCounterListRecord,
     CashCounterListResult,
     CashCounterOrderItem,
+    CodInfoItem,
     ExpressSizeItem,
     ExpressSizeListResult,
     ParcelItemInput,
@@ -45,6 +46,23 @@ export const COD_PRODUCT_NAMES = [
     'อะไหล่รถยนต์',
     'อื่นๆ',
 ] as const
+
+function SelectChevron() {
+    return (
+        <span
+            className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400"
+            aria-hidden="true"
+        >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="size-4">
+                <path
+                    fillRule="evenodd"
+                    d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                    clipRule="evenodd"
+                />
+            </svg>
+        </span>
+    )
+}
 
 export function BoxSizeModal({
     open,
@@ -352,17 +370,20 @@ export function CodItemModal({
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="mb-1 block text-xs font-semibold text-slate-700">ขนาด</label>
-                            <select
-                                value={size}
-                                onChange={(e) => setSize(e.target.value)}
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#168579]"
-                            >
-                                {ITEM_SIZES.map((s) => (
-                                    <option key={s} value={s}>
-                                        {s}
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="relative">
+                                <select
+                                    value={size}
+                                    onChange={(e) => setSize(e.target.value)}
+                                    className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white py-2 pr-9 pl-3 outline-none focus:border-[#168579]"
+                                >
+                                    {ITEM_SIZES.map((s) => (
+                                        <option key={s} value={s}>
+                                            {s}
+                                        </option>
+                                    ))}
+                                </select>
+                                <SelectChevron />
+                            </div>
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-semibold text-slate-700">สี</label>
@@ -812,18 +833,21 @@ export function MoreCatchersModal({
                         placeholder="ค้นหาด้วยรหัส Catcher (ID)..."
                         className="min-w-[180px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#168579] focus:bg-white"
                     />
-                    <select
-                        value={payStatusFilter}
-                        onChange={(e) => {
-                            setPayStatusFilter(e.target.value)
-                            setPage(1)
-                        }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#168579]"
-                    >
-                        <option value="">ทุกสถานะ</option>
-                        <option value="1">รอชำระ</option>
-                        <option value="2">ชำระแล้ว</option>
-                    </select>
+                    <div className="relative">
+                        <select
+                            value={payStatusFilter}
+                            onChange={(e) => {
+                                setPayStatusFilter(e.target.value)
+                                setPage(1)
+                            }}
+                            className="cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white py-2 pr-9 pl-3 text-xs outline-none focus:border-[#168579]"
+                        >
+                            <option value="">ทุกสถานะ</option>
+                            <option value="1">รอชำระ</option>
+                            <option value="2">ชำระแล้ว</option>
+                        </select>
+                        <SelectChevron />
+                    </div>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-4">
@@ -900,6 +924,132 @@ export function MoreCatchersModal({
                     </div>
                 </div>
             </div>
+        </div>
+    )
+}
+
+export function CodAccountModal({
+    open,
+    carrierName,
+    codAmount,
+    accounts,
+    onClose,
+    onConfirm,
+}: {
+    open: boolean
+    carrierName: string
+    codAmount: number
+    accounts: CodInfoItem[]
+    onClose: () => void
+    onConfirm: (account: CodInfoItem) => void
+}) {
+    const [selectedId, setSelectedId] = useState<string>(accounts[0]?.id ?? '')
+
+    useEffect(() => {
+        if (!open) return
+        setSelectedId(accounts[0]?.id ?? '')
+    }, [open, accounts])
+
+    if (!open) return null
+
+    const selectedAccount = accounts.find((a) => a.id === selectedId) ?? accounts[0]
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!selectedAccount) return
+        onConfirm(selectedAccount)
+    }
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+            <form
+                onSubmit={handleSubmit}
+                className="w-full max-w-md rounded-2xl border border-[#DCE9E7] bg-white shadow-xl"
+            >
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                    <div>
+                        <h3 className="text-base font-bold text-slate-900">เลือกบัญชีรับเงิน COD</h3>
+                        <p className="text-xs text-slate-500">
+                            ขนส่ง {carrierName} · ยอดเก็บเงินปลายทาง {codAmount.toLocaleString('th-TH')} บาท
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <div className="max-h-[60vh] space-y-2.5 overflow-y-auto p-5">
+                    {accounts.map((account) => {
+                        const checked = selectedAccount?.id === account.id
+                        return (
+                            <label
+                                key={account.id}
+                                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
+                                    checked
+                                        ? 'border-[#168579] bg-[#F2FBF9] ring-2 ring-[#168579]/15'
+                                        : 'border-slate-200 bg-white hover:border-slate-300'
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name="cod-account"
+                                    value={account.id}
+                                    checked={checked}
+                                    onChange={() => setSelectedId(account.id)}
+                                    className="mt-0.5 size-4 accent-[#168579]"
+                                />
+                                <div className="min-w-0 flex-1 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                        <span className="text-sm font-bold text-slate-900">
+                                            {account.name || 'ไม่ระบุชื่อบัญชี'}
+                                        </span>
+                                        {account.transferDays != null && (
+                                            <span className="rounded-full bg-[#E6F4F2] px-2 py-0.5 text-[11px] font-semibold text-[#168579]">
+                                                โอนใน {account.transferDays} วัน
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="mt-1 space-y-0.5 text-slate-600">
+                                        <div>
+                                            เลขบัญชี:{' '}
+                                            <span className="font-semibold tabular-nums text-slate-800">
+                                                {account.bankAccountNo || '-'}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            เบอร์โทร:{' '}
+                                            <span className="tabular-nums text-slate-700">
+                                                {account.mobile || '-'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </label>
+                        )
+                    })}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3.5">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                        ยกเลิก
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={!selectedAccount}
+                        className="rounded-xl bg-[#168579] px-4 py-2 text-xs font-semibold text-white hover:bg-[#126E65] disabled:opacity-50"
+                    >
+                        ยืนยันบัญชีนี้
+                    </button>
+                </div>
+            </form>
         </div>
     )
 }

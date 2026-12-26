@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
     AgreementModal,
     BoxSizeModal,
+    CodAccountModal,
     CodItemModal,
     MoreCatchersModal,
     OrderDetailModal,
@@ -21,6 +22,7 @@ import type {
     CashCounterOrderItem,
     CashCounterOrderListResult,
     CheckoutCounterResult,
+    CodInfoItem,
     CodInfoResult,
     DeleteCounterOrderResult,
     ExpressSizeItem,
@@ -346,6 +348,10 @@ export default function CreateOrderPage() {
     // Modals & notifications
     const [boxModalOpen, setBoxModalOpen] = useState(false)
     const [codModalOpen, setCodModalOpen] = useState(false)
+    const [codAccountModal, setCodAccountModal] = useState<{
+        carrier: FreightOption
+        accounts: CodInfoItem[]
+    } | null>(null)
     const [moreCatchersOpen, setMoreCatchersOpen] = useState(false)
     const [agreementModal, setAgreementModal] = useState<{ title: string; html: string } | null>(null)
     const [detailOrder, setDetailOrder] = useState<CashCounterOrderItem | null>(null)
@@ -899,10 +905,8 @@ export default function CreateOrderPage() {
                 }
             }
 
-            // 2. If COD > 0, resolve COD account info for this carrier
+            // 2. If COD > 0, resolve COD account info for this carrier and ask user to confirm
             const codVal = Number(codAmount || 0)
-            let codInfoId = '0'
-            let codAccountId = ''
             if (codVal > 0) {
                 const qs = new URLSearchParams({
                     mobile: sender.mobile.trim(),
@@ -921,18 +925,33 @@ export default function CreateOrderPage() {
                     credentials: 'include',
                 }).then((r) => r.json())) as CodInfoResult
                 if (codRes.code === 200 && Array.isArray(codRes.data) && codRes.data.length > 0) {
-                    codInfoId = codRes.data[0].id
-                    codAccountId = codRes.data[0].codAccountId
-                } else {
-                    showToast(
-                        'error',
-                        codRes.msg || `เบอร์ผู้ส่งยังไม่ได้ลงทะเบียน COD กับขนส่ง ${carrier.expressName}`,
-                    )
                     setAddingExpressCode(null)
+                    setCodAccountModal({ carrier, accounts: codRes.data })
                     return
                 }
+                showToast(
+                    'error',
+                    codRes.msg || `เบอร์ผู้ส่งยังไม่ได้ลงทะเบียน COD กับขนส่ง ${carrier.expressName}`,
+                )
+                setAddingExpressCode(null)
+                return
             }
 
+            await submitOrderToCatcher(carrier, '0', '')
+        } catch {
+            showToast('error', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้')
+            setAddingExpressCode(null)
+        }
+    }
+
+    const submitOrderToCatcher = async (
+        carrier: FreightOption,
+        codInfoId: string,
+        codAccountId: string,
+    ) => {
+        setAddingExpressCode(carrier.expressCode)
+        try {
+            const codVal = Number(codAmount || 0)
             // 3. Save or update pkg in catcher
             const insuranceCompanyId = hasInsurance
                 ? carrier.insuranceCompanyId ||
@@ -2722,6 +2741,20 @@ export default function CreateOrderPage() {
                 onSave={(updated) => {
                     setCodItem(updated)
                     setCodItemCustomized(true)
+                }}
+            />
+
+            <CodAccountModal
+                open={Boolean(codAccountModal)}
+                carrierName={codAccountModal?.carrier.expressName ?? ''}
+                codAmount={Number(codAmount || 0)}
+                accounts={codAccountModal?.accounts ?? []}
+                onClose={() => setCodAccountModal(null)}
+                onConfirm={(account) => {
+                    if (!codAccountModal) return
+                    const targetCarrier = codAccountModal.carrier
+                    setCodAccountModal(null)
+                    void submitOrderToCatcher(targetCarrier, account.id, account.codAccountId)
                 }}
             />
 
