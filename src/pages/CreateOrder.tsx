@@ -125,6 +125,11 @@ function sanitizePhone(value: string): string {
     return value.replace(/\D/g, '')
 }
 
+function withAutoPrint(url: string, shouldAutoPrint: boolean): string {
+    if (!shouldAutoPrint || !url || url.includes('autoPrint=')) return url
+    return `${url}${url.includes('?') ? '&' : '?'}autoPrint=true`
+}
+
 function formatRegionLabel(item: {
     district: string
     city: string
@@ -1145,7 +1150,9 @@ export default function CreateOrderPage() {
                 body: JSON.stringify({ pnos: [pno] }),
             }).then((r) => r.json())) as PrintUrlResult
             if (res.code === 200 && res.data?.url) {
-                window.open(res.data.url, '_blank', 'noopener,noreferrer')
+                const targetOrder = catcherOrders.find((o) => o.expressPkgNum === pno)
+                const shouldAutoPrint = !targetOrder || targetOrder.printStatus !== 1
+                window.open(withAutoPrint(res.data.url, shouldAutoPrint), '_blank', 'noopener,noreferrer')
                 setCatcherOrders((prev) =>
                     prev.map((o) => (o.expressPkgNum === pno ? { ...o, printStatus: 1 } : o)),
                 )
@@ -1170,7 +1177,8 @@ export default function CreateOrderPage() {
                 body: JSON.stringify({ cashCounterId: activeCatcherId, counterOrderIdList: [] }),
             }).then((r) => r.json())) as PrintUrlResult
             if (res.code === 200 && res.data?.url) {
-                window.open(res.data.url, '_blank', 'noopener,noreferrer')
+                const hasUnprinted = catcherOrders.some((o) => o.payStatus === 2 && o.printStatus !== 1)
+                window.open(withAutoPrint(res.data.url, hasUnprinted), '_blank', 'noopener,noreferrer')
                 setCatcherOrders((prev) =>
                     prev.map((o) => (o.payStatus === 2 ? { ...o, printStatus: 1 } : o)),
                 )
