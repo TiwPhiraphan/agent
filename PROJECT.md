@@ -264,6 +264,7 @@ All endpoints except `/api/auth/login`, `/api/auth/logout`, and `/api/auth/check
 | `POST` | `/api/mysave/express-size/list` | `worker/routes/mysave.ts` | `POST .../agentExpressSize/getList` |
 | `GET` | `/api/mysave/cod-info` | `worker/routes/mysave.ts` | `GET .../user/cert/getCodInfoByMobileAndExpressCode` |
 | `POST` | `/api/mysave/freight/query` | `worker/routes/mysave.ts` | `POST .../agentFreightDiscount/queryAgentFreightList` |
+| `POST` | `/api/mysave/cashcounter/list` | `worker/routes/mysave.ts` | `POST .../cashcounter/getMoreCashCounter` |
 | `POST` | `/api/mysave/cashcounter/add` | `worker/routes/mysave.ts` | `POST .../cashcounter/addCashCounter` |
 | `POST` | `/api/mysave/cashcounter/update-sender` | `worker/routes/mysave.ts` | `POST .../cashcounter/updateAgentCounterSender` |
 | `POST` | `/api/mysave/cashcounter/save-pkg` | `worker/routes/mysave.ts` | `POST .../cashcounter/saveOrUpdatePkgInfo` |

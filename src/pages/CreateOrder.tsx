@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
     AgreementModal,
     BoxSizeModal,
     CodItemModal,
+    MoreCatchersModal,
     OrderDetailModal,
     PRODUCT_CATEGORIES,
     RecallOrderModal,
@@ -15,6 +16,8 @@ import type {
     AddressSearchResult,
     ArticleCategoryItem,
     ArticleCategoryResult,
+    CashCounterListRecord,
+    CashCounterListResult,
     CashCounterOrderItem,
     CashCounterOrderListResult,
     CheckoutCounterResult,
@@ -40,6 +43,8 @@ type CatcherTab = {
     cashIndex: string
     payStatus: number
     senderName?: string
+    senderMobile?: string
+    totalAmount?: number
     counts?: number
 }
 
@@ -78,7 +83,39 @@ const EMPTY_RECEIVER: AddressFormState = {
     areaCode: '',
 }
 
-const CATCHERS_STORAGE_KEY = 'mysave_create_order_catchers_v1'
+function ActionIcon({
+    label,
+    onClick,
+    disabled,
+    tone = 'default',
+    children,
+}: {
+    label: string
+    onClick: () => void
+    disabled?: boolean
+    tone?: 'default' | 'primary' | 'danger'
+    children: ReactNode
+}) {
+    const toneClass =
+        tone === 'primary'
+            ? 'border-[#168579]/30 bg-[#E5F3F0] text-[#168579] hover:bg-[#168579] hover:text-white'
+            : tone === 'danger'
+                ? 'border-rose-200 bg-rose-50 text-rose-600 hover:border-rose-300 hover:bg-rose-100'
+                : 'border-[#DCE9E7] bg-white text-slate-600 hover:border-[#B6D8D3] hover:bg-[#F4F8F7] hover:text-[#183C43]'
+
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            disabled={disabled}
+            title={label}
+            aria-label={label}
+            className={`inline-flex size-8 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-40 ${toneClass}`}
+        >
+            {children}
+        </button>
+    )
+}
 
 function formatRegionLabel(item: {
     district: string
@@ -226,6 +263,7 @@ export default function CreateOrderPage() {
     const [catchers, setCatchers] = useState<CatcherTab[]>([])
     const [activeCatcherId, setActiveCatcherId] = useState<string>('')
     const [catcherLoading, setCatcherLoading] = useState(false)
+    const [catcherSearch, setCatcherSearch] = useState('')
     const [catcherOrders, setCatcherOrders] = useState<CashCounterOrderItem[]>([])
     const [catcherPayStatus, setCatcherPayStatus] = useState<number>(1)
     const [catcherSenderSaved, setCatcherSenderSaved] = useState<boolean>(false)
@@ -291,12 +329,50 @@ export default function CreateOrderPage() {
     // Modals & notifications
     const [boxModalOpen, setBoxModalOpen] = useState(false)
     const [codModalOpen, setCodModalOpen] = useState(false)
+    const [moreCatchersOpen, setMoreCatchersOpen] = useState(false)
     const [agreementModal, setAgreementModal] = useState<{ title: string; html: string } | null>(null)
     const [detailOrder, setDetailOrder] = useState<CashCounterOrderItem | null>(null)
     const [recallOrder, setRecallOrder] = useState<CashCounterOrderItem | null>(null)
     const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
     const [checkingOut, setCheckingOut] = useState(false)
     const [printingAction, setPrintingAction] = useState<string | null>(null)
+
+    // Refs for syncing Catcher desktop table row heights (like /parcels)
+    const dataHeaderRowRef = useRef<HTMLTableRowElement | null>(null)
+    const actionHeaderRowRef = useRef<HTMLTableRowElement | null>(null)
+    const dataRowRefs = useRef<(HTMLTableRowElement | null)[]>([])
+    const actionRowRefs = useRef<(HTMLTableRowElement | null)[]>([])
+
+    useEffect(() => {
+        const syncRowHeights = () => {
+            const dh = dataHeaderRowRef.current
+            const ah = actionHeaderRowRef.current
+            if (dh && ah) {
+                dh.style.height = 'auto'
+                ah.style.height = 'auto'
+                const maxH = Math.max(dh.getBoundingClientRect().height, ah.getBoundingClientRect().height, 48)
+                dh.style.height = `${maxH}px`
+                ah.style.height = `${maxH}px`
+            }
+            for (let i = 0; i < catcherOrders.length; i += 1) {
+                const dr = dataRowRefs.current[i]
+                const ar = actionRowRefs.current[i]
+                if (!dr || !ar) continue
+                dr.style.height = 'auto'
+                ar.style.height = 'auto'
+                const maxH = Math.max(dr.getBoundingClientRect().height, ar.getBoundingClientRect().height, 56)
+                dr.style.height = `${maxH}px`
+                ar.style.height = `${maxH}px`
+            }
+        }
+        syncRowHeights()
+        const observer = new ResizeObserver(syncRowHeights)
+        if (dataHeaderRowRef.current) observer.observe(dataHeaderRowRef.current)
+        dataRowRefs.current.forEach((row) => {
+            if (row) observer.observe(row)
+        })
+        return () => observer.disconnect()
+    }, [catcherOrders])
 
     const showToast = useCallback((type: 'success' | 'error', text: string) => {
         setToast({ type, text })
@@ -331,7 +407,7 @@ export default function CreateOrderPage() {
                     setCategories(json.data)
                 }
             })
-            .catch(() => {})
+            .catch(() => { })
     }, [])
 
     const categoryOptions = useMemo(() => {
@@ -355,16 +431,8 @@ export default function CreateOrderPage() {
         }))
     }, [selectedCategoryName, codAmount, weight])
 
-    const persistCatchers = useCallback((list: CatcherTab[]) => {
-        try {
-            localStorage.setItem(CATCHERS_STORAGE_KEY, JSON.stringify(list))
-        } catch {
-            // ignore
-        }
-    }, [])
-
     const loadCatcherData = useCallback(
-        async (cashCounterId: string) => {
+        async (cashCounterId: string, searchWord = '') => {
             if (!cashCounterId) return
             setCatcherLoading(true)
             try {
@@ -373,7 +441,7 @@ export default function CreateOrderPage() {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         credentials: 'include',
-                        body: JSON.stringify({ cashCounterId, searchWord: '' }),
+                        body: JSON.stringify({ cashCounterId, searchWord }),
                     }).then((r) => r.json() as Promise<CashCounterOrderListResult>),
                     fetch('/api/mysave/cashcounter/query-price', {
                         method: 'POST',
@@ -407,20 +475,21 @@ export default function CreateOrderPage() {
                         })
                     }
 
-                    setCatchers((prev) => {
-                        const updated = prev.map((c) =>
+                    const totalAmt = orders.reduce((sum, o) => sum + Number(o.userPayFee || 0), 0)
+                    setCatchers((prev) =>
+                        prev.map((c) =>
                             c.cashCounterId === cashCounterId
                                 ? {
-                                      ...c,
-                                      payStatus: resolvedPayStatus,
-                                      senderName: entity.senderName || c.senderName,
-                                      counts: orders.length,
-                                  }
+                                    ...c,
+                                    payStatus: resolvedPayStatus,
+                                    senderName: entity.senderName || c.senderName,
+                                    senderMobile: entity.senderMobile || c.senderMobile,
+                                    totalAmount: totalAmt,
+                                    counts: orders.length,
+                                }
                                 : c,
-                        )
-                        persistCatchers(updated)
-                        return updated
-                    })
+                        ),
+                    )
                 }
                 if (priceRes.code === 200 && priceRes.data) {
                     setCounterPrice(priceRes.data)
@@ -431,7 +500,7 @@ export default function CreateOrderPage() {
                 setCatcherLoading(false)
             }
         },
-        [persistCatchers, showToast],
+        [showToast],
     )
 
     const createNewCatcher = useCallback(
@@ -450,10 +519,10 @@ export default function CreateOrderPage() {
                         payStatus: 1,
                         counts: 0,
                     }
+                    // Keep latest 3 + optional 4th slot
                     setCatchers((prev) => {
-                        const next = [...prev, newTab]
-                        persistCatchers(next)
-                        return next
+                        const latestThree = [newTab, ...prev.slice(0, 2)]
+                        return prev[3] ? [...latestThree, prev[3]] : latestThree
                     })
                     setActiveCatcherId(newTab.cashCounterId)
                     setCatcherOrders([])
@@ -474,28 +543,50 @@ export default function CreateOrderPage() {
             }
             return null
         },
-        [persistCatchers, showToast],
+        [showToast],
     )
 
-    // Initialize catchers from localStorage or create first one
+    // Load up to 3 latest catchers from Mysave server on mount (keep latest always at index 0)
     useEffect(() => {
-        let initial: CatcherTab[] = []
-        try {
-            const raw = localStorage.getItem(CATCHERS_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw) as CatcherTab[]
-                if (Array.isArray(parsed)) initial = parsed
+        let cancelled = false
+        async function initCatchers() {
+            try {
+                const res = (await fetch('/api/mysave/cashcounter/list', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ pageIndex: 1, pageSize: 3 }),
+                }).then((r) => r.json())) as CashCounterListResult
+
+                if (cancelled) return
+
+                if (res.code === 200 && Array.isArray(res.data?.records) && res.data.records.length > 0) {
+                    const tabs: CatcherTab[] = res.data.records.slice(0, 3).map((r) => ({
+                        cashCounterId: r.id,
+                        counterNum: r.id,
+                        cashIndex: r.cashIndex,
+                        payStatus: r.payStatus,
+                        senderName: (r.senderName || r.srcName || '').trim(),
+                        senderMobile: (r.senderMobile || r.srcPhone || '').trim(),
+                        totalAmount: r.cashAmount ?? undefined,
+                        counts: r.counts ?? undefined,
+                    }))
+                    setCatchers(tabs)
+                    const firstId = tabs[0].cashCounterId
+                    setActiveCatcherId(firstId)
+                    void loadCatcherData(firstId)
+                    return
+                }
+            } catch {
+                // fallback to creating a new catcher
             }
-        } catch {
-            // ignore
+            if (!cancelled) {
+                void createNewCatcher(false)
+            }
         }
-        if (initial.length > 0) {
-            setCatchers(initial)
-            const firstId = initial[initial.length - 1].cashCounterId
-            setActiveCatcherId(firstId)
-            void loadCatcherData(firstId)
-        } else {
-            void createNewCatcher(false)
+        void initCatchers()
+        return () => {
+            cancelled = true
         }
     }, [createNewCatcher, loadCatcherData])
 
@@ -508,19 +599,41 @@ export default function CreateOrderPage() {
         void loadCatcherData(tab.cashCounterId)
     }
 
+    const handleSelectMoreCatcher = (r: CashCounterListRecord) => {
+        const existingIdx = catchers.findIndex((c) => c.cashCounterId === r.id)
+        if (existingIdx !== -1) {
+            handleSwitchCatcher(catchers[existingIdx])
+            return
+        }
+        const newTab: CatcherTab = {
+            cashCounterId: r.id,
+            counterNum: r.id,
+            cashIndex: r.cashIndex,
+            payStatus: r.payStatus,
+            senderName: (r.senderName || r.srcName || '').trim(),
+            senderMobile: (r.senderMobile || r.srcPhone || '').trim(),
+            totalAmount: r.cashAmount ?? undefined,
+            counts: r.counts ?? undefined,
+        }
+        // Keep the 3 latest tabs and put the selected bill in slot 4 (index 3)
+        setCatchers((prev) => [...prev.slice(0, 3), newTab])
+        setActiveCatcherId(newTab.cashCounterId)
+        setSender(EMPTY_SENDER)
+        setEditingOrderId(null)
+        setFreightList([])
+        void loadCatcherData(newTab.cashCounterId)
+    }
+
     const handleRemoveCatcherTab = (cashCounterId: string) => {
+        // Keep the latest bill (index 0) pinned
+        if (catchers[0]?.cashCounterId === cashCounterId) return
         setCatchers((prev) => {
             const filtered = prev.filter((c) => c.cashCounterId !== cashCounterId)
-            persistCatchers(filtered)
-            if (activeCatcherId === cashCounterId) {
-                if (filtered.length > 0) {
-                    const nextTab = filtered[filtered.length - 1]
-                    setActiveCatcherId(nextTab.cashCounterId)
-                    setSender(EMPTY_SENDER)
-                    void loadCatcherData(nextTab.cashCounterId)
-                } else {
-                    void createNewCatcher(true)
-                }
+            if (activeCatcherId === cashCounterId && filtered.length > 0) {
+                const nextTab = filtered[0]
+                setActiveCatcherId(nextTab.cashCounterId)
+                setSender(EMPTY_SENDER)
+                void loadCatcherData(nextTab.cashCounterId)
             }
             return filtered
         })
@@ -788,8 +901,8 @@ export default function CreateOrderPage() {
             // 3. Save or update pkg in catcher
             const insuranceCompanyId = hasInsurance
                 ? carrier.insuranceCompanyId ||
-                  carrier.insuranceCompanyList?.[0]?.insuranceCompanyId ||
-                  '0'
+                carrier.insuranceCompanyList?.[0]?.insuranceCompanyId ||
+                '0'
                 : '0'
 
             const payload: SaveOrUpdatePkgPayload = {
@@ -834,16 +947,16 @@ export default function CreateOrderPage() {
                 parcelItems:
                     codVal > 0
                         ? [
-                              {
-                                  name: codItem.name.trim() || '.',
-                                  category: selectedCategoryName,
-                                  amount: String(codVal),
-                                  size: codItem.size || 'M',
-                                  color: codItem.color.trim() || 'ดำ',
-                                  weight: String(weight),
-                                  count: String(codItem.count || '1'),
-                              },
-                          ]
+                            {
+                                name: codItem.name.trim() || '.',
+                                category: selectedCategoryName,
+                                amount: String(codVal),
+                                size: codItem.size || 'M',
+                                color: codItem.color.trim() || 'ดำ',
+                                weight: String(weight),
+                                count: String(codItem.count || '1'),
+                            },
+                        ]
                         : [],
                 certificateImages: [],
                 type: 1,
@@ -1059,91 +1172,23 @@ export default function CreateOrderPage() {
         counterPrice?.userTotalFee ?? catcherOrders.reduce((sum, o) => sum + Number(o.userPayFee || 0), 0)
 
     return (
-        <div className="mx-auto max-w-7xl space-y-5 pb-12">
+        <div className="mx-auto max-w-7xl select-none space-y-5 pb-12">
             {/* Toast */}
             {toast && (
                 <div
-                    className={`fixed right-5 bottom-5 z-50 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg ${
-                        toast.type === 'success' ? 'bg-[#168579]' : 'bg-rose-600'
-                    }`}
+                    className={`fixed right-5 bottom-5 z-50 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg ${toast.type === 'success' ? 'bg-[#168579]' : 'bg-rose-600'
+                        }`}
                 >
                     {toast.text}
                 </div>
             )}
 
-            {/* Catcher Tabs Bar */}
-            <div className="rounded-2xl border border-[#DCE9E7] bg-white p-3.5 shadow-xs">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        {catchers.map((tab, idx) => {
-                            const active = tab.cashCounterId === activeCatcherId
-                            const paid = tab.payStatus === 2
-                            return (
-                                <div
-                                    key={tab.cashCounterId}
-                                    className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm transition ${
-                                        active
-                                            ? 'border-[#168579] bg-[#E5F3F0] font-semibold text-[#183C43]'
-                                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                                    }`}
-                                >
-                                    <button
-                                        type="button"
-                                        onClick={() => handleSwitchCatcher(tab)}
-                                        className="flex items-center gap-2"
-                                    >
-                                        <span>บิล #{idx + 1}</span>
-                                        {tab.senderName && (
-                                            <span className="max-w-[120px] truncate text-xs text-slate-500">
-                                                ({tab.senderName})
-                                            </span>
-                                        )}
-                                        <span
-                                            className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
-                                                paid
-                                                    ? 'bg-emerald-100 text-emerald-700'
-                                                    : 'bg-amber-100 text-amber-700'
-                                            }`}
-                                        >
-                                            {paid ? 'ชำระแล้ว' : 'รอชำระ'}
-                                        </span>
-                                        {typeof tab.counts === 'number' && tab.counts > 0 && (
-                                            <span className="rounded-full bg-[#168579] px-1.5 py-0.5 text-[11px] tabular-nums text-white">
-                                                {tab.counts}
-                                            </span>
-                                        )}
-                                    </button>
-                                    {catchers.length > 1 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveCatcherTab(tab.cashCounterId)}
-                                            title="ปิดแท็บ Catcher"
-                                            className="ml-1 rounded p-0.5 text-xs text-slate-400 hover:bg-white/70 hover:text-rose-600"
-                                        >
-                                            ✕
-                                        </button>
-                                    )}
-                                </div>
-                            )
-                        })}
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={() => void createNewCatcher(true)}
-                        className="rounded-xl bg-[#168579] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#126E65]"
-                    >
-                        + เพิ่ม Catcher
-                    </button>
+            {isCatcherLocked && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+                    Catcher นี้ชำระเงิน (Checkout) เรียบร้อยแล้ว ไม่สามารถเพิ่มหรือแก้ไขพัสดุได้ — กด{' '}
+                    <span className="font-bold">เครื่องหมายบวก (+)</span> ด้านล่างเพื่อเปิดบิล Catcher ใหม่
                 </div>
-
-                {isCatcherLocked && (
-                    <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800">
-                        Catcher นี้ชำระเงิน (Checkout) เรียบร้อยแล้ว ไม่สามารถเพิ่มหรือแก้ไขพัสดุได้ — กด{' '}
-                        <span className="font-bold">+ เพิ่ม Catcher</span> เพื่อสร้างบิลลูกค้าคนถัดไป
-                    </div>
-                )}
-            </div>
+            )}
 
             {/* STEP 1 & STEP 2 */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -1546,11 +1591,10 @@ export default function CreateOrderPage() {
                                     type="button"
                                     disabled={isCatcherLocked}
                                     onClick={() => setCodModalOpen(true)}
-                                    className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-white transition ${
-                                        codItemCustomized
+                                    className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-white transition ${codItemCustomized
                                             ? 'bg-[#168579] hover:bg-[#126E65]'
                                             : 'bg-amber-600 hover:bg-amber-700'
-                                    }`}
+                                        }`}
                                 >
                                     เพิ่ม/แก้ไข ข้อมูลสินค้า *
                                 </button>
@@ -1721,286 +1765,657 @@ export default function CreateOrderPage() {
                         กรอกข้อมูล STEP 1-3 แล้วกดปุ่ม &ldquo;คำนวณราคา&rdquo; เพื่อเปรียบเทียบราคาขนส่ง
                     </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-xl border border-slate-200">
-                        <table className="w-full min-w-[680px] text-left text-sm">
-                            <thead className="bg-[#F4F8F7] text-xs font-semibold text-slate-600">
-                                <tr>
-                                    {visibleCols.carrier && <th className="px-4 py-3">บริษัทขนส่ง</th>}
-                                    {visibleCols.price && <th className="px-4 py-3 text-right">ค่าขนส่ง</th>}
-                                    {visibleCols.cost && <th className="px-4 py-3 text-right">ต้นทุน</th>}
-                                    {visibleCols.profit && <th className="px-4 py-3 text-right">รายได้</th>}
-                                    {visibleCols.duration && <th className="px-4 py-3 text-center">ระยะเวลา</th>}
-                                    {visibleCols.terms && <th className="px-4 py-3 text-center">เงื่อนไข</th>}
-                                    <th className="px-4 py-3 text-right">เลือก</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {freightList.map((f) => {
-                                    const userTotal = calcUserTotal(f)
-                                    const agentTotal = calcAgentTotal(f)
-                                    const profit = userTotal - agentTotal
-                                    const isAdding = addingExpressCode === f.expressCode
-                                    return (
-                                        <tr
-                                            key={`${f.expressId}-${f.expressCode}`}
-                                            onDoubleClick={() => void handleAddOrderToCatcher(f)}
-                                            title={
-                                                f.canChoose
-                                                    ? 'ดับเบิ้ลคลิกเพื่อเพิ่มเข้า Catcher'
-                                                    : f.disableReason || 'ไม่สามารถเลือกขนส่งนี้ได้'
-                                            }
-                                            className={`select-none transition ${
-                                                f.canChoose
-                                                    ? 'cursor-pointer hover:bg-[#F4F8F7]'
-                                                    : 'cursor-not-allowed bg-slate-50 opacity-50'
-                                            }`}
-                                        >
-                                            {visibleCols.carrier && (
-                                                <td className="px-4 py-3">
-                                                    <div className="flex items-center gap-3">
-                                                        {f.expressLogo && (
-                                                            <img
-                                                                src={f.expressLogo}
-                                                                alt={f.expressName}
-                                                                className="h-8 w-8 rounded-lg border border-slate-100 object-contain"
-                                                            />
-                                                        )}
-                                                        <div>
-                                                            <div className="font-bold text-slate-900">
-                                                                {f.expressName}
-                                                            </div>
-                                                            {!f.canChoose && f.disableReason && (
-                                                                <div className="text-xs text-rose-600">
-                                                                    {f.disableReason}
-                                                                </div>
+                    <>
+                        {/* Desktop Freight Table */}
+                        <div className="hidden overflow-x-auto rounded-xl border border-slate-200 sm:block">
+                            <table className="w-full min-w-160 text-left text-sm">
+                                <thead className="bg-[#F4F8F7] text-xs font-semibold text-slate-600">
+                                    <tr>
+                                        {visibleCols.carrier && <th className="px-4 py-3">บริษัทขนส่ง</th>}
+                                        {visibleCols.price && <th className="px-4 py-3 text-right">ค่าขนส่ง</th>}
+                                        {visibleCols.cost && <th className="px-4 py-3 text-right">ต้นทุน</th>}
+                                        {visibleCols.profit && <th className="px-4 py-3 text-right">รายได้</th>}
+                                        {visibleCols.duration && <th className="px-4 py-3 text-center">ระยะเวลา</th>}
+                                        {visibleCols.terms && <th className="px-4 py-3 text-center">เงื่อนไข</th>}
+                                        <th className="px-4 py-3 text-right">เลือก</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {freightList.map((f) => {
+                                        const userTotal = calcUserTotal(f)
+                                        const agentTotal = calcAgentTotal(f)
+                                        const profit = userTotal - agentTotal
+                                        const isAdding = addingExpressCode === f.expressCode
+                                        return (
+                                            <tr
+                                                key={`${f.expressId}-${f.expressCode}`}
+                                                onDoubleClick={() => void handleAddOrderToCatcher(f)}
+                                                title={
+                                                    f.canChoose
+                                                        ? 'ดับเบิ้ลคลิกเพื่อเพิ่มเข้า Catcher'
+                                                        : f.disableReason || 'ไม่สามารถเลือกขนส่งนี้ได้'
+                                                }
+                                                className={`transition ${f.canChoose
+                                                        ? 'cursor-pointer hover:bg-[#F4F8F7]'
+                                                        : 'cursor-not-allowed bg-slate-50 opacity-50'
+                                                    }`}
+                                            >
+                                                {visibleCols.carrier && (
+                                                    <td className="px-4 py-3">
+                                                        <div className="flex items-center gap-3">
+                                                            {f.expressLogo && (
+                                                                <img
+                                                                    src={f.expressLogo}
+                                                                    alt={f.expressName}
+                                                                    className="h-8 w-8 rounded-lg border border-slate-100 object-contain"
+                                                                />
                                                             )}
+                                                            <div>
+                                                                <div className="font-bold text-slate-900">
+                                                                    {f.expressName}
+                                                                </div>
+                                                                {!f.canChoose && f.disableReason && (
+                                                                    <div className="text-xs text-rose-600">
+                                                                        {f.disableReason}
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         </div>
+                                                    </td>
+                                                )}
+                                                {visibleCols.price && (
+                                                    <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
+                                                        ฿{formatBalance(userTotal)}
+                                                    </td>
+                                                )}
+                                                {visibleCols.cost && (
+                                                    <td className="px-4 py-3 text-right tabular-nums text-slate-600">
+                                                        ฿{formatBalance(agentTotal)}
+                                                    </td>
+                                                )}
+                                                {visibleCols.profit && (
+                                                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
+                                                        +฿{formatBalance(profit)}
+                                                    </td>
+                                                )}
+                                                {visibleCols.duration && (
+                                                    <td className="px-4 py-3 text-center text-xs tabular-nums text-slate-600">
+                                                        {f.efficiency ? `~${Math.round(f.efficiency)} ชม.` : '-'}
+                                                    </td>
+                                                )}
+                                                {visibleCols.terms && (
+                                                    <td className="px-4 py-3 text-center">
+                                                        {f.expressAgreement ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation()
+                                                                    setAgreementModal({
+                                                                        title: f.expressName,
+                                                                        html: f.expressAgreement || '',
+                                                                    })
+                                                                }}
+                                                                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white"
+                                                            >
+                                                                ดูเงื่อนไข
+                                                            </button>
+                                                        ) : (
+                                                            '-'
+                                                        )}
+                                                    </td>
+                                                )}
+                                                <td className="px-4 py-3 text-right">
+                                                    <button
+                                                        type="button"
+                                                        disabled={!f.canChoose || isCatcherLocked || Boolean(addingExpressCode)}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            void handleAddOrderToCatcher(f)
+                                                        }}
+                                                        className="rounded-lg bg-[#E5F3F0] px-3 py-1.5 text-xs font-semibold text-[#168579] hover:bg-[#168579] hover:text-white disabled:opacity-40"
+                                                    >
+                                                        {isAdding ? 'กำลังเพิ่ม...' : editingOrderId ? 'บันทึกแก้ไข' : '+ เพิ่ม'}
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        )
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Mobile Freight Cards */}
+                        <div className="space-y-2.5 sm:hidden">
+                            {freightList.map((f) => {
+                                const userTotal = calcUserTotal(f)
+                                const agentTotal = calcAgentTotal(f)
+                                const profit = userTotal - agentTotal
+                                const isAdding = addingExpressCode === f.expressCode
+                                return (
+                                    <div
+                                        key={`m-${f.expressId}-${f.expressCode}`}
+                                        className={`rounded-xl border border-slate-200 p-3.5 ${f.canChoose ? 'bg-white' : 'bg-slate-50 opacity-60'
+                                            }`}
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex min-w-0 items-center gap-2.5">
+                                                {f.expressLogo && (
+                                                    <img
+                                                        src={f.expressLogo}
+                                                        alt={f.expressName}
+                                                        className="h-8 w-8 shrink-0 rounded-lg border border-slate-100 object-contain"
+                                                    />
+                                                )}
+                                                <div className="min-w-0">
+                                                    <div className="truncate text-sm font-bold text-slate-900">
+                                                        {f.expressName}
                                                     </div>
-                                                </td>
-                                            )}
-                                            {visibleCols.price && (
-                                                <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">
-                                                    ฿{formatBalance(userTotal)}
-                                                </td>
-                                            )}
-                                            {visibleCols.cost && (
-                                                <td className="px-4 py-3 text-right tabular-nums text-slate-600">
-                                                    ฿{formatBalance(agentTotal)}
-                                                </td>
-                                            )}
-                                            {visibleCols.profit && (
-                                                <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
-                                                    +฿{formatBalance(profit)}
-                                                </td>
-                                            )}
-                                            {visibleCols.duration && (
-                                                <td className="px-4 py-3 text-center text-xs tabular-nums text-slate-600">
-                                                    {f.efficiency ? `~${Math.round(f.efficiency)} ชม.` : '-'}
-                                                </td>
-                                            )}
-                                            {visibleCols.terms && (
-                                                <td className="px-4 py-3 text-center">
-                                                    {f.expressAgreement ? (
-                                                        <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation()
-                                                                setAgreementModal({
-                                                                    title: f.expressName,
-                                                                    html: f.expressAgreement || '',
-                                                                })
-                                                            }}
-                                                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-white"
-                                                        >
-                                                            ดูเงื่อนไข
-                                                        </button>
-                                                    ) : (
-                                                        '-'
+                                                    {visibleCols.duration && f.efficiency && (
+                                                        <div className="text-[11px] tabular-nums text-slate-500">
+                                                            ~{Math.round(f.efficiency)} ชม.
+                                                        </div>
                                                     )}
-                                                </td>
+                                                </div>
+                                            </div>
+                                            {visibleCols.price && (
+                                                <div className="text-right">
+                                                    <div className="text-base font-extrabold tabular-nums text-[#183C43]">
+                                                        ฿{formatBalance(userTotal)}
+                                                    </div>
+                                                </div>
                                             )}
-                                            <td className="px-4 py-3 text-right">
+                                        </div>
+
+                                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                {visibleCols.cost && (
+                                                    <span className="tabular-nums text-slate-500">
+                                                        ต้นทุน ฿{formatBalance(agentTotal)}
+                                                    </span>
+                                                )}
+                                                {visibleCols.profit && (
+                                                    <span className="font-semibold tabular-nums text-emerald-700">
+                                                        รายได้ +฿{formatBalance(profit)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {visibleCols.terms && f.expressAgreement && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setAgreementModal({
+                                                                title: f.expressName,
+                                                                html: f.expressAgreement || '',
+                                                            })
+                                                        }
+                                                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-600"
+                                                    >
+                                                        เงื่อนไข
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     disabled={!f.canChoose || isCatcherLocked || Boolean(addingExpressCode)}
-                                                    onClick={(e) => {
-                                                        e.stopPropagation()
-                                                        void handleAddOrderToCatcher(f)
-                                                    }}
-                                                    className="rounded-lg bg-[#E5F3F0] px-3 py-1.5 text-xs font-semibold text-[#168579] hover:bg-[#168579] hover:text-white disabled:opacity-40"
+                                                    onClick={() => void handleAddOrderToCatcher(f)}
+                                                    className="rounded-lg bg-[#168579] px-3 py-1.5 font-semibold text-white disabled:opacity-40"
                                                 >
-                                                    {isAdding ? 'กำลังเพิ่ม...' : editingOrderId ? 'บันทึกแก้ไข' : '+ เพิ่ม'}
+                                                    {isAdding ? 'กำลังเพิ่ม...' : editingOrderId ? 'บันทึกแก้ไข' : '+ เพิ่มเข้าบิล'}
                                                 </button>
-                                            </td>
-                                        </tr>
-                                    )
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    </>
                 )}
             </section>
 
-            {/* Catcher Table & Footer */}
-            <section className="rounded-2xl border border-[#DCE9E7] bg-white p-5 shadow-xs">
-                <div className="mb-4 flex items-center justify-between">
+            {/* Catcher Section (Bottom) */}
+            <section className="rounded-2xl border border-[#DCE9E7] bg-white p-4 shadow-xs sm:p-5">
+                {/* Header + Controls */}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
                     <div>
-                        <h2 className="text-base font-bold text-slate-900">รายการพัสดุใน Catcher</h2>
-                        <p className="text-xs tabular-nums text-slate-500">
-                            รหัส Catcher: {activeCatcherId || '-'} • {catcherOrders.length} รายการ
+                        <h2 className="text-base font-bold text-slate-900">บิลลูกค้า (Catcher)</h2>
+                        <p className="text-xs text-slate-500">
+                            ลูกค้า 1 ท่าน ต่อ 1 บิล • แสดง 3 บิลล่าสุดเสมอ
                         </p>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setMoreCatchersOpen(true)}
+                            className="rounded-xl border border-[#DCE9E7] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-[#F4F8F7]"
+                        >
+                            ดูเพิ่มเติม
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void createNewCatcher(true)}
+                            className="rounded-xl bg-[#168579] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#126E65]"
+                        >
+                            + เปิดบิลใหม่
+                        </button>
+                    </div>
+                </div>
+
+                {/* Responsive Catcher Tabs Grid (Max 4: 3 latest + 1 from ดูเพิ่มเติม) */}
+                <div className="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                    {catchers.map((tab, idx) => {
+                        const active = tab.cashCounterId === activeCatcherId
+                        const paid = tab.payStatus === 2
+                        const hasOrders = (tab.counts ?? 0) > 0
+                        const isPinnedLatest = idx === 0
+                        const isFromMoreSlot = idx === 3
+                        const amountLabel = paid
+                            ? `ชำระแล้ว${typeof tab.totalAmount === 'number' && tab.totalAmount > 0 ? ` (${formatBalance(tab.totalAmount)} ฿)` : ''}`
+                            : hasOrders && typeof tab.totalAmount === 'number' && tab.totalAmount > 0
+                                ? `${formatBalance(tab.totalAmount)} ฿`
+                                : 'รอชำระ'
+
+                        return (
+                            <div
+                                key={tab.cashCounterId}
+                                onClick={() => handleSwitchCatcher(tab)}
+                                className={`relative cursor-pointer rounded-xl border p-3 transition ${active
+                                        ? 'border-[#168579] bg-[#E5F3F0]/80 ring-1 ring-[#168579]/30'
+                                        : 'border-slate-200 bg-slate-50/80 hover:border-[#B6D8D3] hover:bg-[#F4F8F7]'
+                                    }`}
+                            >
+                                {!isPinnedLatest && catchers.length > 1 && (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            handleRemoveCatcherTab(tab.cashCounterId)
+                                        }}
+                                        title="ปิดแท็บบิลนี้"
+                                        className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-200/80 text-[10px] font-bold text-slate-600 hover:bg-rose-500 hover:text-white"
+                                    >
+                                        ✕
+                                    </button>
+                                )}
+
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 pr-6">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="whitespace-nowrap text-xs font-bold text-[#183C43]">
+                                            No.{tab.cashIndex || idx + 1}
+                                        </span>
+                                        {isPinnedLatest && (
+                                            <span className="shrink-0 whitespace-nowrap rounded bg-[#168579]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#168579]">
+                                                ล่าสุด
+                                            </span>
+                                        )}
+                                        {isFromMoreSlot && (
+                                            <span className="shrink-0 whitespace-nowrap rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                                เพิ่มเติม
+                                            </span>
+                                        )}
+                                    </div>
+                                    <span
+                                        className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${paid
+                                                ? 'bg-emerald-100 text-emerald-700'
+                                                : 'bg-amber-100 text-amber-800'
+                                            }`}
+                                    >
+                                        {amountLabel}
+                                    </span>
+                                </div>
+
+                                <div className="mt-2 truncate text-xs font-semibold text-slate-800">
+                                    {tab.senderName ? tab.senderName : 'ยังไม่ระบุผู้ส่ง'}
+                                </div>
+                                <div className="mt-0.5 flex items-center justify-between text-[11px] tabular-nums text-slate-500">
+                                    <span>{tab.senderMobile || '-'}</span>
+                                    <span>ID: {tab.cashCounterId}</span>
+                                </div>
+                            </div>
+                        )
+                    })}
+                </div>
+
+                {/* Search & Toolbar */}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault()
+                            void loadCatcherData(activeCatcherId, catcherSearch)
+                        }}
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+                    >
+                        <input
+                            type="text"
+                            value={catcherSearch}
+                            onChange={(e) => setCatcherSearch(e.target.value)}
+                            placeholder="ค้นหาด้วยเลขพัสดุ / ชื่อ / เบอร์โทรผู้รับ"
+                            className="w-full min-w-45 max-w-sm rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-[#168579] focus:bg-white"
+                        />
+                        <button
+                            type="submit"
+                            disabled={!activeCatcherId || catcherLoading}
+                            className="rounded-xl bg-[#168579] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#126E65] disabled:opacity-50"
+                        >
+                            ค้นหา
+                        </button>
+                    </form>
+
                     <button
                         type="button"
                         disabled={!activeCatcherId || catcherLoading}
-                        onClick={() => void loadCatcherData(activeCatcherId)}
-                        className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        onClick={() => void loadCatcherData(activeCatcherId, catcherSearch)}
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                     >
                         {catcherLoading ? 'กำลังโหลด...' : 'รีเฟรช'}
                     </button>
                 </div>
 
                 {catcherOrders.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-400">
+                    <div className="rounded-2xl border border-dashed border-[#DCE9E7] py-10 text-center text-sm text-slate-400">
                         ยังไม่มีพัสดุใน Catcher นี้
                     </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-xl border border-slate-200">
-                        <table className="w-full min-w-[1050px] text-left text-xs">
-                            <thead className="bg-[#F4F8F7] font-semibold text-slate-600">
-                                <tr>
-                                    <th className="px-3 py-3">บริษัทขนส่ง</th>
-                                    <th className="px-3 py-3">เลขพัสดุ</th>
-                                    <th className="px-3 py-3 text-right">ราคา</th>
-                                    <th className="px-3 py-3 text-center">การชำระเงิน</th>
-                                    <th className="px-3 py-3 text-center">การพิมพ์</th>
-                                    <th className="px-3 py-3 text-right">น้ำหนัก (กก.)</th>
-                                    <th className="px-3 py-3 text-center">ขนาด (ซม.)</th>
-                                    <th className="px-3 py-3">เบอร์ผู้รับ</th>
-                                    <th className="px-3 py-3">ชื่อผู้รับ</th>
-                                    <th className="px-3 py-3">ที่อยู่ผู้รับ</th>
-                                    <th className="px-3 py-3 text-right">ดำเนินการ</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {catcherOrders.map((o) => {
-                                    const orderId = o.counterOrderId || o.id
-                                    const isPaid = o.payStatus === 2
-                                    return (
-                                        <tr key={orderId} className="hover:bg-slate-50/70">
-                                            <td className="px-3 py-3 font-bold text-slate-900">
-                                                {o.expressName || o.expressCode}
-                                            </td>
-                                            <td className="px-3 py-3 tabular-nums">
-                                                {o.expressPkgNum ? (
-                                                    <span className="font-semibold text-[#168579]">
-                                                        {o.expressPkgNum}
-                                                    </span>
-                                                ) : (
-                                                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
-                                                        เพิ่มไว้ยังไม่ได้สร้างออเดอร์
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-900">
-                                                ฿{formatBalance(o.userPayFee)}
-                                            </td>
-                                            <td className="px-3 py-3 text-center">
-                                                <span
-                                                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                                                        isPaid
-                                                            ? 'bg-emerald-100 text-emerald-700'
-                                                            : 'bg-amber-100 text-amber-700'
-                                                    }`}
-                                                >
-                                                    {isPaid ? 'ชำระแล้ว' : 'รอชำระ'}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-3 text-center text-slate-600">
-                                                {o.printStatus === 1 ? 'พิมพ์แล้ว' : 'ยังไม่พิมพ์'}
-                                            </td>
-                                            <td className="px-3 py-3 text-right tabular-nums text-slate-700">
-                                                {o.weight}
-                                            </td>
-                                            <td className="px-3 py-3 text-center tabular-nums text-slate-700">
-                                                {o.width}×{o.length}×{o.height}
-                                            </td>
-                                            <td className="px-3 py-3 tabular-nums text-slate-700">
-                                                {o.recUserMobile}
-                                            </td>
-                                            <td className="px-3 py-3 font-medium text-slate-900">
-                                                {o.recUserName}
-                                            </td>
-                                            <td className="max-w-[200px] truncate px-3 py-3 text-slate-500">
-                                                {o.recAddress} {o.recDistrict} {o.recCity} {o.recProvince}{' '}
-                                                {o.recPostCode}
-                                            </td>
-                                            <td className="px-3 py-3 text-right">
-                                                <div className="flex flex-wrap justify-end gap-1.5">
-                                                    {isPaid ? (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                disabled={
-                                                                    !o.expressPkgNum ||
-                                                                    printingAction === `label-${o.expressPkgNum}`
-                                                                }
-                                                                onClick={() =>
-                                                                    void handlePrintLabelByPno(o.expressPkgNum)
-                                                                }
-                                                                className="rounded-lg bg-[#E5F3F0] px-2.5 py-1 font-semibold text-[#168579] hover:bg-[#168579] hover:text-white disabled:opacity-40"
-                                                            >
-                                                                พิมพ์ใบปะหน้า
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setDetailOrder(o)}
-                                                                className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
-                                                            >
-                                                                รายละเอียดออเดอร์
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setRecallOrder(o)}
-                                                                className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-100"
-                                                            >
-                                                                เรียกคืนพัสดุ
-                                                            </button>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                disabled={checkingOut}
-                                                                onClick={() => void handleCheckout([orderId])}
-                                                                className="rounded-lg bg-[#168579] px-2.5 py-1 font-semibold text-white hover:bg-[#126E65] disabled:opacity-50"
-                                                            >
-                                                                ชำระเงิน
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleEditOrder(o)}
-                                                                className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
-                                                            >
-                                                                แก้ไขออเดอร์
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => void handleDeleteOrder(orderId)}
-                                                                className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-100"
-                                                            >
-                                                                ลบพัสดุ
-                                                            </button>
-                                                        </>
-                                                    )}
-                                                </div>
-                                            </td>
+                    <>
+                        {/* Desktop Table matching /parcels */}
+                        <div className="hidden overflow-hidden rounded-2xl border border-[#DCE9E7] bg-white sm:flex">
+                            <div className="min-w-0 flex-1 overflow-x-auto">
+                                <table className="w-full table-fixed text-left text-sm">
+                                    <thead className="h-12 bg-[#F4F8F7] text-xs font-semibold text-slate-500">
+                                        <tr ref={dataHeaderRowRef}>
+                                            <th scope="col" className="w-28 min-w-28 px-4 py-3.5">ขนส่ง</th>
+                                            <th scope="col" className="w-44 min-w-44 px-4 py-3.5">เลขพัสดุ</th>
+                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ราคา</th>
+                                            <th scope="col" className="w-28 min-w-28 px-4 py-3.5">การชำระเงิน</th>
+                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5">การพิมพ์</th>
+                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">น้ำหนัก</th>
+                                            <th scope="col" className="w-28 min-w-28 px-4 py-3.5 text-center">ขนาด (ซม.)</th>
+                                            <th scope="col" className="w-44 min-w-44 px-4 py-3.5">ผู้รับ</th>
+                                            <th scope="col" className="w-56 min-w-56 px-4 py-3.5">ที่อยู่ผู้รับ</th>
                                         </tr>
-                                    )
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {catcherOrders.map((o, index) => {
+                                            const orderId = o.counterOrderId || o.id
+                                            const isPaid = o.payStatus === 2
+                                            return (
+                                                <tr
+                                                    key={orderId}
+                                                    ref={(row) => {
+                                                        dataRowRefs.current[index] = row
+                                                    }}
+                                                    className="h-14"
+                                                >
+                                                    <td className="px-4 py-2 font-medium text-slate-800">
+                                                        {o.expressName || o.expressCode}
+                                                    </td>
+                                                    <td className="px-4 py-2 tabular-nums">
+                                                        {o.expressPkgNum ? (
+                                                            <span className="font-mono text-xs font-semibold tracking-[0.04em] text-[#126E65]">
+                                                                {o.expressPkgNum}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                                                ยังไม่สร้างออเดอร์
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-2 text-right font-bold tabular-nums text-slate-900">
+                                                        ฿{formatBalance(o.userPayFee)}
+                                                    </td>
+                                                    <td className="px-4 py-2">
+                                                        <span
+                                                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${isPaid
+                                                                    ? 'bg-emerald-50 text-emerald-700'
+                                                                    : 'bg-amber-50 text-amber-700'
+                                                                }`}
+                                                        >
+                                                            {isPaid ? 'ชำระแล้ว' : 'รอชำระ'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-4 py-2 text-xs text-slate-600">
+                                                        {o.printStatus === 1 ? 'พิมพ์แล้ว' : 'ยังไม่พิมพ์'}
+                                                    </td>
+                                                    <td className="px-4 py-2 text-right text-xs tabular-nums text-slate-700">
+                                                        {o.weight} กก.
+                                                    </td>
+                                                    <td className="px-4 py-2 text-center text-xs tabular-nums text-slate-700">
+                                                        {o.width}×{o.length}×{o.height}
+                                                    </td>
+                                                    <td className="px-4 py-2">
+                                                        <p className="truncate font-medium text-slate-800">
+                                                            {o.recUserName}
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs tabular-nums text-slate-500">
+                                                            {o.recUserMobile}
+                                                        </p>
+                                                    </td>
+                                                    <td className="px-4 py-2">
+                                                        <p className="line-clamp-2 text-xs text-slate-500">
+                                                            {o.recAddress} {o.recDistrict} {o.recCity} {o.recProvince}{' '}
+                                                            {o.recPostCode}
+                                                        </p>
+                                                    </td>
+                                                </tr>
+                                            )
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {/* Pinned Right Action Column matching /parcels */}
+                            <div className="w-40 shrink-0 border-l border-[#DCE9E7] shadow">
+                                <table className="w-full table-fixed text-left text-sm">
+                                    <thead className="h-12 bg-[#F4F8F7] text-xs font-semibold text-slate-500">
+                                        <tr ref={actionHeaderRowRef}>
+                                            <th scope="col" className="px-3 py-3.5 text-center">ดำเนินการ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {catcherOrders.map((o, index) => {
+                                            const orderId = o.counterOrderId || o.id
+                                            const isPaid = o.payStatus === 2
+                                            return (
+                                                <tr
+                                                    key={orderId}
+                                                    ref={(row) => {
+                                                        actionRowRefs.current[index] = row
+                                                    }}
+                                                    className="h-14"
+                                                >
+                                                    <td className="px-3 py-2 align-middle">
+                                                        <div className="flex items-center justify-center gap-1.5">
+                                                            {isPaid ? (
+                                                                <>
+                                                                    <ActionIcon
+                                                                        label="พิมพ์ใบปะหน้า"
+                                                                        tone="primary"
+                                                                        disabled={
+                                                                            !o.expressPkgNum ||
+                                                                            printingAction === `label-${o.expressPkgNum}`
+                                                                        }
+                                                                        onClick={() =>
+                                                                            void handlePrintLabelByPno(o.expressPkgNum)
+                                                                        }
+                                                                    >
+                                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M7 14h10v6H7z" />
+                                                                        </svg>
+                                                                    </ActionIcon>
+                                                                    <ActionIcon
+                                                                        label="รายละเอียดออเดอร์"
+                                                                        onClick={() => setDetailOrder(o)}
+                                                                    >
+                                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                                                                            <circle cx="12" cy="12" r="9" />
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 11v5m0-8h.01" />
+                                                                        </svg>
+                                                                    </ActionIcon>
+                                                                    <ActionIcon
+                                                                        label="เรียกคืนพัสดุ"
+                                                                        tone="danger"
+                                                                        onClick={() => setRecallOrder(o)}
+                                                                    >
+                                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 14 4 9l5-5M4 9h9a7 7 0 1 1-6.3 10" />
+                                                                        </svg>
+                                                                    </ActionIcon>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <ActionIcon
+                                                                        label="ชำระเงินรายการนี้"
+                                                                        tone="primary"
+                                                                        disabled={checkingOut}
+                                                                        onClick={() => void handleCheckout([orderId])}
+                                                                    >
+                                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                                                                            <rect x="3" y="6" width="18" height="12" rx="2" />
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18" />
+                                                                        </svg>
+                                                                    </ActionIcon>
+                                                                    <ActionIcon
+                                                                        label="แก้ไขออเดอร์"
+                                                                        onClick={() => handleEditOrder(o)}
+                                                                    >
+                                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                                                        </svg>
+                                                                    </ActionIcon>
+                                                                    <ActionIcon
+                                                                        label="ลบพัสดุ"
+                                                                        tone="danger"
+                                                                        onClick={() => void handleDeleteOrder(orderId)}
+                                                                    >
+                                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                                                                        </svg>
+                                                                    </ActionIcon>
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        {/* Mobile Catcher Order Cards matching /parcels */}
+                        <div className="space-y-3 sm:hidden">
+                            {catcherOrders.map((o) => {
+                                const orderId = o.counterOrderId || o.id
+                                const isPaid = o.payStatus === 2
+                                return (
+                                    <article
+                                        key={`m-${orderId}`}
+                                        className="rounded-2xl border border-[#DCE9E7] bg-white p-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-bold text-slate-900">
+                                                    {o.expressName || o.expressCode}
+                                                </p>
+                                                <p className="mt-0.5 text-xs tabular-nums text-slate-500">
+                                                    {o.expressPkgNum || 'เพิ่มไว้ยังไม่ได้สร้างออเดอร์'}
+                                                </p>
+                                            </div>
+                                            <span
+                                                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isPaid
+                                                        ? 'bg-emerald-50 text-emerald-700'
+                                                        : 'bg-amber-50 text-amber-700'
+                                                    }`}
+                                            >
+                                                {isPaid ? 'ชำระแล้ว' : 'รอชำระ'}
+                                            </span>
+                                        </div>
+
+                                        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-xs">
+                                            <div>
+                                                <p className="text-slate-500">ผู้รับ</p>
+                                                <p className="mt-0.5 truncate font-semibold text-slate-800">
+                                                    {o.recUserName}
+                                                </p>
+                                                <p className="tabular-nums text-slate-500">{o.recUserMobile}</p>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="text-slate-500">ราคา / น้ำหนัก</p>
+                                                <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#183C43]">
+                                                    ฿{formatBalance(o.userPayFee)}
+                                                </p>
+                                                <p className="tabular-nums text-slate-500">
+                                                    {o.weight} กก. • {o.width}×{o.length}×{o.height}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="mt-2 truncate text-xs text-slate-500">
+                                            {o.recAddress} {o.recDistrict} {o.recCity} {o.recProvince} {o.recPostCode}
+                                        </div>
+
+                                        <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 text-xs">
+                                            {isPaid ? (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        disabled={
+                                                            !o.expressPkgNum ||
+                                                            printingAction === `label-${o.expressPkgNum}`
+                                                        }
+                                                        onClick={() => void handlePrintLabelByPno(o.expressPkgNum)}
+                                                        className="rounded-lg bg-[#E5F3F0] px-3 py-1.5 font-semibold text-[#168579]"
+                                                    >
+                                                        พิมพ์ใบปะหน้า
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDetailOrder(o)}
+                                                        className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700"
+                                                    >
+                                                        รายละเอียด
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setRecallOrder(o)}
+                                                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-semibold text-rose-700"
+                                                    >
+                                                        เรียกคืน
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        disabled={checkingOut}
+                                                        onClick={() => void handleCheckout([orderId])}
+                                                        className="rounded-lg bg-[#168579] px-3 py-1.5 font-semibold text-white"
+                                                    >
+                                                        ชำระเงิน
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleEditOrder(o)}
+                                                        className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700"
+                                                    >
+                                                        แก้ไข
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => void handleDeleteOrder(orderId)}
+                                                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-semibold text-rose-700"
+                                                    >
+                                                        ลบ
+                                                    </button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </article>
+                                )
+                            })}
+                        </div>
+                    </>
                 )}
 
                 {/* Catcher Footer */}
@@ -2065,6 +2480,11 @@ export default function CreateOrderPage() {
             </section>
 
             {/* Modals */}
+            <MoreCatchersModal
+                open={moreCatchersOpen}
+                onClose={() => setMoreCatchersOpen(false)}
+                onSelect={handleSelectMoreCatcher}
+            />
             <BoxSizeModal
                 open={boxModalOpen}
                 onClose={() => setBoxModalOpen(false)}

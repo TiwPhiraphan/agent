@@ -230,6 +230,40 @@ export type AddCashCounterResult = MysaveEnvelope<{
     }
 }>
 
+export type CashCounterListPayload = {
+    reference: number
+    cashCounterId: string
+    payStatus: string | number
+    pageIndex: number
+    pageSize: number
+}
+
+export type CashCounterListRecord = {
+    id: string
+    counts: number | null
+    cashAmount: number | null
+    agentPayAmount: number | null
+    counterType: number
+    reference: number
+    rebateAmount: number | null
+    payStatus: number
+    payTime: string | null
+    createTime: string
+    srcName: string
+    srcPhone: string
+    cashIndex: string
+    senderName: string
+    senderMobile: string
+}
+
+export type CashCounterListResult = MysaveEnvelope<{
+    records: CashCounterListRecord[]
+    total?: number
+    size?: number
+    current?: number
+    pages?: number
+}>
+
 export type UpdateCounterSenderPayload = {
     cashCounterId: string
     senderName: string

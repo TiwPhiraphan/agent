@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type {
+    CashCounterListRecord,
+    CashCounterListResult,
     CashCounterOrderItem,
     ExpressSizeItem,
     ExpressSizeListResult,
@@ -667,6 +669,185 @@ export function OrderDetailModal({
                     >
                         ปิด
                     </button>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export function MoreCatchersModal({
+    open,
+    onClose,
+    onSelect,
+}: {
+    open: boolean
+    onClose: () => void
+    onSelect: (record: CashCounterListRecord) => void
+}) {
+    const [page, setPage] = useState(1)
+    const [payStatusFilter, setPayStatusFilter] = useState<string>('')
+    const [searchId, setSearchId] = useState('')
+    const [records, setRecords] = useState<CashCounterListRecord[]>([])
+    const [total, setTotal] = useState(0)
+    const [loading, setLoading] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+
+    useEffect(() => {
+        if (!open) return
+        let cancelled = false
+        async function load() {
+            setLoading(true)
+            setError(null)
+            try {
+                const res = await fetch('/api/mysave/cashcounter/list', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        pageIndex: page,
+                        pageSize: 10,
+                        payStatus: payStatusFilter ? Number(payStatusFilter) : '',
+                        cashCounterId: searchId.trim(),
+                    }),
+                })
+                const json = (await res.json()) as CashCounterListResult
+                if (cancelled) return
+                if (json.code === 200 && json.data) {
+                    setRecords(json.data.records ?? [])
+                    setTotal(json.data.total ?? json.data.records?.length ?? 0)
+                } else {
+                    setError(json.msg || 'ไม่สามารถโหลดรายการ Catcher เพิ่มเติมได้')
+                }
+            } catch {
+                if (!cancelled) setError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้')
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
+        }
+        void load()
+        return () => {
+            cancelled = true
+        }
+    }, [open, page, payStatusFilter, searchId])
+
+    if (!open) return null
+
+    const totalPages = Math.max(1, Math.ceil(total / 10))
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+            <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-[#DCE9E7] bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                    <div>
+                        <h3 className="text-base font-bold text-slate-900">รายการบิล (Catcher) ทั้งหมด</h3>
+                        <p className="text-xs text-slate-500">เลือกบิลที่ต้องการเพื่อเปิดแสดงในช่องบิลอันดับที่ 4</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3">
+                    <input
+                        type="text"
+                        value={searchId}
+                        onChange={(e) => {
+                            setSearchId(e.target.value)
+                            setPage(1)
+                        }}
+                        placeholder="ค้นหาด้วยรหัส Catcher (ID)..."
+                        className="min-w-[180px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#168579] focus:bg-white"
+                    />
+                    <select
+                        value={payStatusFilter}
+                        onChange={(e) => {
+                            setPayStatusFilter(e.target.value)
+                            setPage(1)
+                        }}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#168579]"
+                    >
+                        <option value="">ทุกสถานะ</option>
+                        <option value="1">รอชำระ</option>
+                        <option value="2">ชำระแล้ว</option>
+                    </select>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4">
+                    {loading ? (
+                        <div className="py-10 text-center text-sm text-slate-500">กำลังโหลดรายการบิล...</div>
+                    ) : error ? (
+                        <div className="rounded-xl bg-rose-50 p-4 text-center text-sm text-rose-600">{error}</div>
+                    ) : records.length === 0 ? (
+                        <div className="py-10 text-center text-sm text-slate-500">ไม่พบบิล Catcher</div>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            {records.map((r) => {
+                                const paid = r.payStatus === 2
+                                const senderDisplay = (r.senderName || r.srcName || '').trim()
+                                const phoneDisplay = (r.senderMobile || r.srcPhone || '').trim()
+                                return (
+                                    <button
+                                        key={r.id}
+                                        type="button"
+                                        onClick={() => {
+                                            onSelect(r)
+                                            onClose()
+                                        }}
+                                        className="flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#168579] hover:bg-[#F4F8F7]"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-xs font-bold text-slate-900">
+                                                No.{r.cashIndex}
+                                            </span>
+                                            <span
+                                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                                    paid
+                                                        ? 'bg-emerald-100 text-emerald-700'
+                                                        : 'bg-amber-100 text-amber-700'
+                                                }`}
+                                            >
+                                                {paid ? 'ชำระแล้ว' : 'รอชำระ'}
+                                            </span>
+                                        </div>
+                                        <div className="truncate text-xs font-medium text-slate-800">
+                                            {senderDisplay || 'ยังไม่ระบุผู้ส่ง'}
+                                            {phoneDisplay ? ` (${phoneDisplay})` : ''}
+                                        </div>
+                                        <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-500">
+                                            <span>ID: {r.id}</span>
+                                            <span>{r.createTime}</span>
+                                        </div>
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
+                    <span>หน้า {page} / {totalPages}</span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={page <= 1}
+                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
+                        >
+                            ก่อนหน้า
+                        </button>
+                        <button
+                            type="button"
+                            disabled={page >= totalPages || records.length < 10}
+                            onClick={() => setPage((p) => p + 1)}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
+                        >
+                            ถัดไป
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>

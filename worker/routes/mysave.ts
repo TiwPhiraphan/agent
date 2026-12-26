@@ -62,6 +62,8 @@ import type {
     AddressSearchPayload,
     AddressSearchResult,
     ArticleCategoryResult,
+    CashCounterListPayload,
+    CashCounterListResult,
     CashCounterOrderListResult,
     CheckoutCounterPayload,
     CheckoutCounterResult,
@@ -1158,6 +1160,25 @@ mysave.post('/freight/query', async (ctx) => {
         { signal: AbortSignal.timeout(25_000) },
     )
     return forwardJsonResult(ctx, result, 'ไม่สามารถคำนวณค่าขนส่งได้')
+})
+
+mysave.post('/cashcounter/list', async (ctx) => {
+    const body = await ctx.req.json<Partial<CashCounterListPayload>>().catch(() => null)
+    const payload: CashCounterListPayload = {
+        reference: 1,
+        cashCounterId: typeof body?.cashCounterId === 'string' ? body.cashCounterId.trim() : '',
+        payStatus: body?.payStatus ?? '',
+        pageIndex: typeof body?.pageIndex === 'number' && body.pageIndex > 0 ? body.pageIndex : 1,
+        pageSize: typeof body?.pageSize === 'number' && body.pageSize > 0 ? Math.min(body.pageSize, 50) : 12,
+    }
+    const result = await fetchMysave<CashCounterListPayload, CashCounterListResult>(
+        ctx,
+        'POST',
+        `${MYSAVE_BASE}/cashcounter/getMoreCashCounter`,
+        payload,
+        { signal: AbortSignal.timeout(15_000) },
+    )
+    return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายการ Catcher ได้')
 })
 
 mysave.post('/cashcounter/add', async (ctx) => {
