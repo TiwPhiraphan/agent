@@ -163,13 +163,13 @@ export function BoxSizeModal({
                     />
                 </div>
 
-                <div className="h-[348px] overflow-y-auto p-4">
+                <div className="h-87 overflow-y-auto p-4">
                     {loading ? (
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="กำลังโหลดขนาดกล่อง">
                             {Array.from({ length: 10 }).map((_, idx) => (
                                 <div
                                     key={idx}
-                                    className="flex h-[58px] items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5"
+                                    className="flex h-14.5 items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5"
                                 >
                                     <div className="space-y-1.5">
                                         <div className="h-3.5 w-16 rounded bg-slate-200 motion-safe:animate-pulse" />
@@ -207,7 +207,7 @@ export function BoxSizeModal({
                                                 onClose()
                                             }
                                         }}
-                                        className="flex h-[58px] items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition hover:border-[#168579] hover:bg-[#F4F8F7] disabled:opacity-50"
+                                        className="flex h-14.5 items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition hover:border-[#168579] hover:bg-[#F4F8F7] disabled:opacity-50"
                                     >
                                         <div className="min-w-0 pr-2">
                                             <div className="truncate text-sm font-bold text-slate-900">
@@ -641,14 +641,53 @@ export function OrderDetailModal({
 
     if (!order) return null
 
+    const remoteFee = Number(pkgInfo?.userRemoteServiceFee ?? order.userRemoteServiceFee ?? 0)
+    const fuelFee = Number(pkgInfo?.userFuelFee ?? order.userFuelFee ?? 0)
+    const speedFee = Number(pkgInfo?.userSpeedFee ?? order.userSpeedFee ?? 0)
+    const codFee =
+        Number(pkgInfo?.userCodServiceFee ?? order.userCodServiceFee ?? 0) +
+        Number(pkgInfo?.userCodServiceTaxFee ?? order.userCodServiceTaxFee ?? 0)
+    const insuranceFee =
+        Number(pkgInfo?.userInsureFee ?? order.userInsuranceFee ?? 0) +
+        Number(order.userInsuranceTaxFee ?? 0)
+    const freightFee = Number(pkgInfo?.userFrightFee ?? order.userFreightFee ?? 0)
+    const totalUserPay = Number(pkgInfo?.userPayFee ?? order.userPayFee ?? 0)
+    const totalAgentPay = Number(pkgInfo?.agentPayFee ?? order.agentPayFee ?? 0)
+    const profit = pkgInfo?.rebateFee != null ? Number(pkgInfo.rebateFee) : totalUserPay - totalAgentPay
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-            <div className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-2xl border border-[#DCE9E7] bg-white shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-2xl border border-[#DCE9E7] bg-white shadow-xl">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
                     <div>
-                        <h3 className="text-base font-bold text-slate-900">รายละเอียดออเดอร์</h3>
-                        <p className="text-xs tabular-nums text-slate-500">
-                            {order.expressCode} • {order.expressPkgNum || 'ยังไม่สร้างเลขพัสดุ'}
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base font-bold text-slate-900">รายละเอียดออเดอร์</h3>
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${order.payStatus === 2
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-amber-50 text-amber-700'
+                                    }`}
+                            >
+                                {order.payStatus === 2 ? 'ชำระแล้ว' : 'รอชำระ'}
+                            </span>
+                            {remoteFee > 0 && (
+                                <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">
+                                    พื้นที่ห่างไกล
+                                </span>
+                            )}
+                            {order.isSpeed && (
+                                <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
+                                    ส่งด่วน Speed
+                                </span>
+                            )}
+                            {order.codAmount > 0 && (
+                                <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                                    COD
+                                </span>
+                            )}
+                        </div>
+                        <p className="mt-0.5 text-xs tabular-nums text-slate-500">
+                            {order.expressName || order.expressCode} • {order.expressPkgNum || 'ยังไม่สร้างเลขพัสดุ'}
                         </p>
                     </div>
                     <button
@@ -683,8 +722,8 @@ export function OrderDetailModal({
                     </div>
 
                     <div className="rounded-xl border border-slate-200 p-3.5">
-                        <div className="mb-2 text-xs font-bold text-slate-500">ข้อมูลพัสดุ & ค่าบริการ</div>
-                        <div className="grid grid-cols-2 gap-y-1.5 text-xs sm:grid-cols-3">
+                        <div className="mb-2 text-xs font-bold text-slate-500">ข้อมูลพัสดุ & บริการเสริม</div>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
                             <div>
                                 <span className="text-slate-500">ประเภท:</span>{' '}
                                 <span className="font-semibold text-slate-800">{order.packageCategoryName || '-'}</span>
@@ -700,35 +739,127 @@ export function OrderDetailModal({
                                 </span>
                             </div>
                             <div>
-                                <span className="text-slate-500">ค่าขนส่ง:</span>{' '}
+                                <span className="text-slate-500">ยอด COD:</span>{' '}
                                 <span className="font-semibold tabular-nums text-slate-800">
-                                    ฿{order.userFreightFee.toFixed(2)}
+                                    {order.codAmount > 0 ? `฿${order.codAmount.toFixed(2)}` : 'ไม่มี'}
                                 </span>
                             </div>
                             <div>
-                                <span className="text-slate-500">COD:</span>{' '}
+                                <span className="text-slate-500">คุ้มครองพัสดุ:</span>{' '}
                                 <span className="font-semibold tabular-nums text-slate-800">
-                                    ฿{order.codAmount.toFixed(2)}
+                                    {order.insuranceAmount > 0 ? `฿${order.insuranceAmount.toFixed(2)}` : 'ไม่มี'}
                                 </span>
                             </div>
                             <div>
-                                <span className="text-slate-500">ยอดสุทธิ:</span>{' '}
-                                <span className="font-bold tabular-nums text-[#168579]">
-                                    ฿{order.userPayFee.toFixed(2)}
+                                <span className="text-slate-500">บริการส่งด่วน:</span>{' '}
+                                <span className="font-semibold text-slate-800">
+                                    {order.isSpeed ? 'ใช่ (Speed)' : 'ปกติ'}
                                 </span>
                             </div>
+                            {order.parcelDesc && (
+                                <div className="col-span-2 sm:col-span-3">
+                                    <span className="text-slate-500">หมายเหตุ:</span>{' '}
+                                    <span className="font-medium text-slate-800">{order.parcelDesc}</span>
+                                </div>
+                            )}
                         </div>
-                        {loading && <div className="mt-2 text-xs text-slate-400">กำลังโหลดข้อมูลบิลเพิ่มเติม...</div>}
-                        {pkgInfo && (
-                            <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-500">
-                                เลขที่อ้างอิง: <span className="tabular-nums font-medium">{pkgInfo.outTradeNo}</span> •
-                                ต้นทุนตัวแทน:{' '}
-                                <span className="tabular-nums font-medium">฿{pkgInfo.agentPayFee}</span> • กำไร:{' '}
-                                <span className="tabular-nums font-medium text-emerald-700">
-                                    ฿{pkgInfo.rebateFee}
-                                </span>
+
+                        {order.parcelItems && order.parcelItems.length > 0 && (
+                            <div className="mt-2.5 border-t border-slate-100 pt-2.5 text-xs">
+                                <div className="mb-1 font-semibold text-slate-600">รายการสินค้า (COD)</div>
+                                <div className="space-y-1">
+                                    {order.parcelItems.map((item, idx) => (
+                                        <div key={`${item.name}-${idx}`} className="flex flex-wrap justify-between gap-2 text-slate-700">
+                                            <span>
+                                                {item.name} ({item.category}) · ขนาด {item.size} · สี {item.color}
+                                            </span>
+                                            <span className="tabular-nums font-medium">จำนวน {item.count} ชิ้น</span>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         )}
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 p-3.5">
+                        <div className="mb-2 text-xs font-bold text-slate-500">รายละเอียดค่าบริการ</div>
+                        <div className="space-y-1.5 text-xs">
+                            <div className="flex justify-between">
+                                <span className="text-slate-600">ค่าขนส่งพื้นฐาน</span>
+                                <span className="font-semibold tabular-nums text-slate-800">฿{freightFee.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className={remoteFee > 0 ? 'font-semibold text-orange-700' : 'text-slate-600'}>
+                                    ค่าพื้นที่ห่างไกล
+                                </span>
+                                <span
+                                    className={`font-semibold tabular-nums ${remoteFee > 0 ? 'text-orange-700' : 'text-slate-500'
+                                        }`}
+                                >
+                                    {remoteFee > 0 ? `฿${remoteFee.toFixed(2)}` : '฿0.00 (ไม่อยู่ในพื้นที่ห่างไกล)'}
+                                </span>
+                            </div>
+                            {fuelFee > 0 && (
+                                <div className="flex justify-between">
+                                    <span className="text-slate-600">ค่าน้ำมัน</span>
+                                    <span className="font-semibold tabular-nums text-slate-800">฿{fuelFee.toFixed(2)}</span>
+                                </div>
+                            )}
+                            {speedFee > 0 && (
+                                <div className="flex justify-between">
+                                    <span className="text-slate-600">ค่าบริการส่งด่วน (Speed)</span>
+                                    <span className="font-semibold tabular-nums text-slate-800">฿{speedFee.toFixed(2)}</span>
+                                </div>
+                            )}
+                            {(codFee > 0 || order.codAmount > 0) && (
+                                <div className="flex justify-between">
+                                    <span className="text-slate-600">ค่าธรรมเนียม COD (รวม VAT)</span>
+                                    <span className="font-semibold tabular-nums text-slate-800">฿{codFee.toFixed(2)}</span>
+                                </div>
+                            )}
+                            {(insuranceFee > 0 || order.insuranceAmount > 0) && (
+                                <div className="flex justify-between">
+                                    <span className="text-slate-600">ค่าประกันพัสดุ (รวม VAT)</span>
+                                    <span className="font-semibold tabular-nums text-slate-800">฿{insuranceFee.toFixed(2)}</span>
+                                </div>
+                            )}
+                            <div className="flex justify-between border-t border-slate-100 pt-2 text-sm font-bold">
+                                <span className="text-slate-900">ยอดรวมสุทธิ</span>
+                                <span className="tabular-nums text-[#168579]">฿{totalUserPay.toFixed(2)}</span>
+                            </div>
+                            {order.shopPrice != null && order.shopPrice > 0 && (
+                                <div className="flex justify-between text-xs text-slate-600">
+                                    <span>ราคาขายหน้าร้าน</span>
+                                    <span className="font-semibold tabular-nums text-slate-800">
+                                        ฿{Number(order.shopPrice).toFixed(2)}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+
+                        {loading && <div className="mt-2 text-xs text-slate-400">กำลังโหลดข้อมูลบิลเพิ่มเติม...</div>}
+                        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-500">
+                            {pkgInfo?.outTradeNo && (
+                                <span>
+                                    เลขที่อ้างอิง: <span className="font-medium tabular-nums">{pkgInfo.outTradeNo}</span>
+                                </span>
+                            )}
+                            <span>
+                                ต้นทุนตัวแทน: <span className="font-medium tabular-nums">฿{totalAgentPay.toFixed(2)}</span>
+                            </span>
+                            <span>
+                                กำไร:{' '}
+                                <span className="font-medium tabular-nums text-emerald-700">
+                                    ฿{profit.toFixed(2)}
+                                </span>
+                            </span>
+                            <span>
+                                สถานะพิมพ์:{' '}
+                                <span className="font-medium text-slate-700">
+                                    {order.printStatus === 1 ? 'พิมพ์แล้ว' : 'ยังไม่พิมพ์'}
+                                </span>
+                            </span>
+                        </div>
                     </div>
                 </div>
 
@@ -831,7 +962,7 @@ export function MoreCatchersModal({
                             setPage(1)
                         }}
                         placeholder="ค้นหาด้วยรหัส Catcher (ID)..."
-                        className="min-w-[180px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#168579] focus:bg-white"
+                        className="min-w-45 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs tabular-nums outline-none focus:border-[#168579] focus:bg-white"
                     />
                     <div className="relative">
                         <select
@@ -878,11 +1009,10 @@ export function MoreCatchersModal({
                                                 No.{r.cashIndex}
                                             </span>
                                             <span
-                                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                                    paid
+                                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${paid
                                                         ? 'bg-emerald-100 text-emerald-700'
                                                         : 'bg-amber-100 text-amber-700'
-                                                }`}
+                                                    }`}
                                             >
                                                 {paid ? 'ชำระแล้ว' : 'รอชำระ'}
                                             </span>
@@ -988,11 +1118,10 @@ export function CodAccountModal({
                         return (
                             <label
                                 key={account.id}
-                                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
-                                    checked
+                                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${checked
                                         ? 'border-[#168579] bg-[#F2FBF9] ring-2 ring-[#168579]/15'
                                         : 'border-slate-200 bg-white hover:border-slate-300'
-                                }`}
+                                    }`}
                             >
                                 <input
                                     type="radio"
@@ -1050,6 +1179,92 @@ export function CodAccountModal({
                     </button>
                 </div>
             </form>
+        </div>
+    )
+}
+
+export function ConfirmModal({
+    open,
+    title,
+    description,
+    confirmLabel = 'ยืนยัน',
+    cancelLabel = 'ยกเลิก',
+    tone = 'primary',
+    loading = false,
+    onClose,
+    onConfirm,
+}: {
+    open: boolean
+    title: string
+    description: string
+    confirmLabel?: string
+    cancelLabel?: string
+    tone?: 'primary' | 'danger'
+    loading?: boolean
+    onClose: () => void
+    onConfirm: () => void
+}) {
+    if (!open) return null
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-sm rounded-2xl border border-[#DCE9E7] bg-white shadow-xl">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                    <div className="flex items-start gap-3">
+                        <span
+                            className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${tone === 'danger'
+                                    ? 'bg-rose-50 text-rose-600'
+                                    : 'bg-[#E6F4F2] text-[#168579]'
+                                }`}
+                            aria-hidden="true"
+                        >
+                            {tone === 'danger' ? (
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                                </svg>
+                            ) : (
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-4">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                </svg>
+                            )}
+                        </span>
+                        <div>
+                            <h3 className="text-base font-bold text-slate-900">{title}</h3>
+                            <p className="mt-1 text-xs leading-relaxed text-slate-600">{description}</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        disabled={loading}
+                        onClick={onClose}
+                        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 px-5 py-3.5">
+                    <button
+                        type="button"
+                        disabled={loading}
+                        onClick={onClose}
+                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                        {cancelLabel}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={loading}
+                        onClick={onConfirm}
+                        className={`rounded-xl px-4 py-2 text-xs font-semibold text-white transition disabled:opacity-50 ${tone === 'danger'
+                                ? 'bg-rose-600 hover:bg-rose-700'
+                                : 'bg-[#168579] hover:bg-[#126E65]'
+                            }`}
+                    >
+                        {loading ? 'กำลังดำเนินการ...' : confirmLabel}
+                    </button>
+                </div>
+            </div>
         </div>
     )
 }

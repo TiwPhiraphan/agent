@@ -4,6 +4,7 @@ import {
     BoxSizeModal,
     CodAccountModal,
     CodItemModal,
+    ConfirmModal,
     MoreCatchersModal,
     OrderDetailModal,
     PRODUCT_CATEGORIES,
@@ -352,6 +353,14 @@ export default function CreateOrderPage() {
         carrier: FreightOption
         accounts: CodInfoItem[]
     } | null>(null)
+    const [confirmModal, setConfirmModal] = useState<{
+        title: string
+        description: string
+        confirmLabel: string
+        tone: 'primary' | 'danger'
+        onConfirm: () => Promise<void>
+    } | null>(null)
+    const [confirmLoading, setConfirmLoading] = useState(false)
     const [moreCatchersOpen, setMoreCatchersOpen] = useState(false)
     const [agreementModal, setAgreementModal] = useState<{ title: string; html: string } | null>(null)
     const [detailOrder, setDetailOrder] = useState<CashCounterOrderItem | null>(null)
@@ -496,7 +505,8 @@ export default function CreateOrderPage() {
                     const resolvedPayStatus = entity.payStatus === 2 ? 2 : 1
                     setCatcherPayStatus(resolvedPayStatus)
 
-                    const hasSavedSender = Boolean(entity.senderMobile && entity.senderName)
+                    const isEmptyCatcher = orders.length === 0 && !searchWord.trim()
+                    const hasSavedSender = !isEmptyCatcher && Boolean(entity.senderMobile && entity.senderName)
                     setCatcherSenderSaved(hasSavedSender)
                     if (hasSavedSender) {
                         setSender({
@@ -510,6 +520,10 @@ export default function CreateOrderPage() {
                             areaCode: entity.senderAreaCode,
                             idCardNum: entity.senderTaxNum,
                         })
+                    } else if (isEmptyCatcher) {
+                        setSender(EMPTY_SENDER)
+                        setCounterPrice(null)
+                        setEditingOrderId(null)
                     }
 
                     const totalAmt = orders.reduce((sum, o) => sum + Number(o.userPayFee || 0), 0)
@@ -519,8 +533,8 @@ export default function CreateOrderPage() {
                                 ? {
                                     ...c,
                                     payStatus: resolvedPayStatus,
-                                    senderName: entity.senderName || c.senderName,
-                                    senderMobile: entity.senderMobile || c.senderMobile,
+                                    senderName: isEmptyCatcher ? '' : entity.senderName || c.senderName,
+                                    senderMobile: isEmptyCatcher ? '' : entity.senderMobile || c.senderMobile,
                                     totalAmount: totalAmt,
                                     counts: orders.length,
                                 }
@@ -1061,7 +1075,6 @@ export default function CreateOrderPage() {
     }
 
     const handleDeleteOrder = async (orderId: string) => {
-        if (!window.confirm('ยืนยันลบพัสดุนี้ออกจาก Catcher?')) return
         try {
             const res = (await fetch('/api/mysave/cashcounter/delete-order', {
                 method: 'POST',
@@ -1079,6 +1092,17 @@ export default function CreateOrderPage() {
         } catch {
             showToast('error', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้')
         }
+    }
+
+    const requestDeleteOrder = (order: CashCounterOrderItem) => {
+        const orderId = order.counterOrderId || order.id
+        setConfirmModal({
+            title: 'ยืนยันลบพัสดุ',
+            description: `ต้องการลบพัสดุของ "${order.recUserName || '-'}" ออกจาก Catcher ใช่หรือไม่?`,
+            confirmLabel: 'ยืนยันลบ',
+            tone: 'danger',
+            onConfirm: () => handleDeleteOrder(orderId),
+        })
     }
 
     const handleEditOrder = (order: CashCounterOrderItem) => {
@@ -1112,6 +1136,23 @@ export default function CreateOrderPage() {
         setFreightList([])
         window.scrollTo({ top: 0, behavior: 'smooth' })
         showToast('success', 'โหลดข้อมูลออเดอร์เพื่อแก้ไขแล้ว กรุณาคำนวณราคาและดับเบิ้ลคลิกเพื่อบันทึกทับ')
+    }
+
+    const requestCheckout = (orderIds?: string[], isNeedSplit = 1) => {
+        const allIds = catcherOrders.map((o) => o.counterOrderId || o.id)
+        const unpaidIds = catcherOrders.filter((o) => o.payStatus !== 2).map((o) => o.counterOrderId || o.id)
+        const targetIds = orderIds ?? (unpaidIds.length > 0 ? unpaidIds : allIds)
+        if (targetIds.length === 0) {
+            showToast('error', 'ไม่มีรายการพัสดุในบิล')
+            return
+        }
+        setConfirmModal({
+            title: 'ยืนยันการชำระเงิน',
+            description: `ต้องการชำระเงินและสร้างออเดอร์จำนวน ${targetIds.length} รายการ ใช่หรือไม่?`,
+            confirmLabel: 'ยืนยันชำระเงิน',
+            tone: 'primary',
+            onConfirm: () => handleCheckout(targetIds, isNeedSplit),
+        })
     }
 
     const handleCheckout = async (orderIds?: string[], isNeedSplit = 1) => {
@@ -2479,7 +2520,7 @@ export default function CreateOrderPage() {
                                                                         label="ชำระเงินรายการนี้"
                                                                         tone="primary"
                                                                         disabled={checkingOut}
-                                                                        onClick={() => void handleCheckout([orderId], 0)}
+                                                                        onClick={() => requestCheckout([orderId], 0)}
                                                                     >
                                                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
                                                                             <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -2497,7 +2538,7 @@ export default function CreateOrderPage() {
                                                                     <ActionIcon
                                                                         label="ลบพัสดุ"
                                                                         tone="danger"
-                                                                        onClick={() => void handleDeleteOrder(orderId)}
+                                                                        onClick={() => requestDeleteOrder(o)}
                                                                     >
                                                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
                                                                             <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
@@ -2610,7 +2651,7 @@ export default function CreateOrderPage() {
                                                     <button
                                                         type="button"
                                                         disabled={checkingOut}
-                                                        onClick={() => void handleCheckout([orderId], 0)}
+                                                        onClick={() => requestCheckout([orderId], 0)}
                                                         className="rounded-lg bg-[#168579] px-3 py-1.5 font-semibold text-white"
                                                     >
                                                         ชำระเงิน
@@ -2624,7 +2665,7 @@ export default function CreateOrderPage() {
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => void handleDeleteOrder(orderId)}
+                                                        onClick={() => requestDeleteOrder(o)}
                                                         className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-semibold text-rose-700"
                                                     >
                                                         ลบ
@@ -2703,7 +2744,7 @@ export default function CreateOrderPage() {
                             <button
                                 type="button"
                                 disabled={checkingOut || catcherOrders.length === 0}
-                                onClick={() => void handleCheckout(checkoutOrderIds, 1)}
+                                onClick={() => requestCheckout(checkoutOrderIds, 1)}
                                 className="rounded-xl bg-[#168579] px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#126E65] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {checkingOut ? 'กำลังชำระเงิน...' : 'ชำระเงิน'}
@@ -2773,6 +2814,26 @@ export default function CreateOrderPage() {
                     showToast('success', 'เรียกคืนพัสดุเรียบร้อยแล้ว')
                     void loadCatcherData(activeCatcherId)
                     void infoStore.fetch()
+                }}
+            />
+
+            <ConfirmModal
+                open={Boolean(confirmModal)}
+                title={confirmModal?.title ?? ''}
+                description={confirmModal?.description ?? ''}
+                confirmLabel={confirmModal?.confirmLabel}
+                tone={confirmModal?.tone}
+                loading={confirmLoading}
+                onClose={() => {
+                    if (!confirmLoading) setConfirmModal(null)
+                }}
+                onConfirm={() => {
+                    if (!confirmModal || confirmLoading) return
+                    setConfirmLoading(true)
+                    void confirmModal.onConfirm().finally(() => {
+                        setConfirmLoading(false)
+                        setConfirmModal(null)
+                    })
                 }}
             />
         </div>
