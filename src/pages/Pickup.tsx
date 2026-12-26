@@ -568,9 +568,8 @@ export default function PickupPage() {
                     </div>
                 ) : (
                     <div
-                        className={`grid grid-cols-2 gap-4 transition-opacity md:grid-cols-3 lg:grid-cols-4 ${
-                            analysisLoading ? 'pointer-events-none opacity-60' : ''
-                        }`}
+                        className={`grid grid-cols-2 gap-4 transition-opacity md:grid-cols-3 lg:grid-cols-4 ${analysisLoading ? 'pointer-events-none opacity-60' : ''
+                            }`}
                     >
                         {analysisItems.map((item, idx) => {
                             const logoUrl = getSafeExternalUrl(item.expressLogo)
@@ -605,7 +604,7 @@ export default function PickupPage() {
                                                     : 'bg-amber-50 text-amber-800'
                                                     }`}
                                             >
-                                                {item.isNotice ? 'แจ้งเข้ารับแล้ว' : 'รอแจ้งเข้ารับ'}
+                                                {item.isNotice ? 'แจ้งเข้ารับแล้ว' : item.expressCode === 'FLASH' ? 'รอแจ้งเข้ารับ' : 'เรียกอัตโนมัติ'}
                                             </span>
                                         </div>
 
@@ -646,7 +645,7 @@ export default function PickupPage() {
                                         }}
                                         className="mt-4 flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border border-[#9BCBC3] bg-[#F0F8F6] text-sm font-semibold text-[#126E65] transition hover:bg-[#168579] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                                     >
-                                        เรียกพนักงาน {item.expressCode}
+                                        {item.expressCode === 'FLASH' ? `เรียกพนักงาน ${item.expressCode}` : 'เรียกเข้ารับอัตโนมัติ'}
                                     </button>
                                 </article>
                             )
