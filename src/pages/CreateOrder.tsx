@@ -1529,8 +1529,8 @@ export default function CreateOrderPage() {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
-                    <div className="lg:col-span-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[220px_auto_1fr]">
+                    <div>
                         <label className="mb-1 block text-xs font-semibold text-slate-700">ประเภทสินค้า</label>
                         <div className="relative">
                             <select
@@ -1560,7 +1560,7 @@ export default function CreateOrderPage() {
                         </div>
                     </div>
 
-                    <div className="sm:col-span-2 lg:col-span-6">
+                    <div className="sm:col-span-2 lg:col-span-1">
                         <label className="mb-1 block text-xs font-semibold text-slate-700">
                             ขนาด (ซม.) กว้าง × ยาว × สูง <span className="text-rose-500">*</span>
                         </label>
@@ -1627,7 +1627,7 @@ export default function CreateOrderPage() {
                         </div>
                     </div>
 
-                    <div className="lg:col-span-3">
+                    <div>
                         <label className="mb-1 block text-xs font-semibold text-slate-700">
                             น้ำหนัก (กก.) ทศนิยม 3 หลัก <span className="text-rose-500">*</span>
                         </label>
@@ -1639,7 +1639,7 @@ export default function CreateOrderPage() {
                             value={weight}
                             onChange={(e) => setWeight(e.target.value)}
                             placeholder="เช่น 0.225"
-                            className="w-full max-w-45 rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
                         />
                     </div>
                 </div>
@@ -1686,9 +1686,10 @@ export default function CreateOrderPage() {
                         />
                     </div>
 
-                    <div>
-                        <div className="mb-1 flex items-center gap-2">
-                            <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <div className="sm:col-span-2 lg:col-span-1">
+                        <span className="mb-1 block text-xs font-semibold text-slate-700">ประกันพัสดุ (มูลค่าสินค้า)</span>
+                        <div className="flex items-center gap-2">
+                            <label className="flex h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
                                 <input
                                     type="checkbox"
                                     disabled={isCatcherLocked}
@@ -1699,20 +1700,20 @@ export default function CreateOrderPage() {
                                     }}
                                     className="accent-[#168579]"
                                 />
-                                ประกันพัสดุ (มูลค่าสินค้า)
+                                <span className="text-xs font-medium">คุ้มครองเพิ่ม</span>
                             </label>
+                            {hasInsurance && (
+                                <input
+                                    type="number"
+                                    min={1}
+                                    disabled={isCatcherLocked}
+                                    value={parcelPrice}
+                                    onChange={(e) => setParcelPrice(e.target.value)}
+                                    placeholder="มูลค่าสินค้า (บาท)"
+                                    className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
+                                />
+                            )}
                         </div>
-                        {hasInsurance && (
-                            <input
-                                type="number"
-                                min={1}
-                                disabled={isCatcherLocked}
-                                value={parcelPrice}
-                                onChange={(e) => setParcelPrice(e.target.value)}
-                                placeholder="ระบุมูลค่าประกันพัสดุ (บาท)"
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#168579] disabled:bg-slate-100"
-                            />
-                        )}
                     </div>
                 </div>
 
