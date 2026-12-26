@@ -119,6 +119,10 @@ function ActionIcon({
     )
 }
 
+function sanitizePhone(value: string): string {
+    return value.replace(/\D/g, '')
+}
+
 function formatRegionLabel(item: {
     district: string
     city: string
@@ -476,15 +480,14 @@ export default function CreateOrderPage() {
                     const entity = orderRes.data.agentCashCounterEntity
                     const orders = orderRes.data.cashCounterOrderList ?? []
                     setCatcherOrders(orders)
-                    const allPaid = orders.length > 0 && orders.every((o) => o.payStatus === 2)
-                    const resolvedPayStatus = entity.payStatus === 2 || allPaid ? 2 : 1
+                    const resolvedPayStatus = entity.payStatus === 2 ? 2 : 1
                     setCatcherPayStatus(resolvedPayStatus)
 
                     const hasSavedSender = Boolean(entity.senderMobile && entity.senderName)
                     setCatcherSenderSaved(hasSavedSender)
                     if (hasSavedSender) {
                         setSender({
-                            mobile: entity.senderMobile,
+                            mobile: sanitizePhone(entity.senderMobile),
                             name: entity.senderName,
                             address: entity.senderAddress,
                             district: entity.senderDistrict,
@@ -614,6 +617,7 @@ export default function CreateOrderPage() {
     const handleSwitchCatcher = (tab: CatcherTab) => {
         if (tab.cashCounterId === activeCatcherId) return
         setActiveCatcherId(tab.cashCounterId)
+        setCatcherPayStatus(tab.payStatus === 2 ? 2 : 1)
         setSender(EMPTY_SENDER)
         setEditingOrderId(null)
         setFreightList([])
@@ -722,7 +726,7 @@ export default function CreateOrderPage() {
     const selectSenderRecord = (rec: AddressRecord) => {
         const matchedCert = senderCerts.find((c) => c.senderMobile === rec.mobile) ?? senderCerts[0]
         setSender({
-            mobile: rec.mobile,
+            mobile: sanitizePhone(rec.mobile),
             name: rec.name,
             address: rec.adress,
             district: rec.district,
@@ -737,7 +741,7 @@ export default function CreateOrderPage() {
 
     const selectReceiverRecord = (rec: AddressRecord) => {
         setReceiver({
-            mobile: rec.mobile,
+            mobile: sanitizePhone(rec.mobile),
             name: rec.name,
             address: rec.adress,
             district: rec.district,
@@ -1051,7 +1055,7 @@ export default function CreateOrderPage() {
     const handleEditOrder = (order: CashCounterOrderItem) => {
         setEditingOrderId(order.counterOrderId || order.id)
         setReceiver({
-            mobile: order.recUserMobile,
+            mobile: sanitizePhone(order.recUserMobile),
             name: order.recUserName,
             address: order.recAddress,
             district: order.recDistrict,
@@ -1193,8 +1197,8 @@ export default function CreateOrderPage() {
         }
     }
 
-    const hasPaidOrders = catcherOrders.some((o) => o.payStatus === 2)
-    const hasUnpaidOrders = catcherOrders.some((o) => o.payStatus !== 2)
+    const isCatcherPaid = catcherPayStatus === 2 && catcherOrders.length > 0
+    const hasUnpaidOrders = catcherPayStatus !== 2 && catcherOrders.some((o) => o.payStatus !== 2)
     const totalPriceDisplay =
         counterPrice?.userTotalFee ?? catcherOrders.reduce((sum, o) => sum + Number(o.userPayFee || 0), 0)
 
@@ -1251,7 +1255,7 @@ export default function CreateOrderPage() {
                                 value={sender.mobile}
                                 onFocus={() => setSenderDropdownOpen(true)}
                                 onChange={(e) => {
-                                    setSender((p) => ({ ...p, mobile: e.target.value }))
+                                    setSender((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
                                     setSenderDropdownOpen(true)
                                 }}
                                 placeholder="กรอกเบอร์มือถือเพื่อค้นหาอัตโนมัติ (3 ตัวขึ้นไป)"
@@ -1400,7 +1404,7 @@ export default function CreateOrderPage() {
                                 value={receiver.mobile}
                                 onFocus={() => setRecDropdownOpen(true)}
                                 onChange={(e) => {
-                                    setReceiver((p) => ({ ...p, mobile: e.target.value }))
+                                    setReceiver((p) => ({ ...p, mobile: sanitizePhone(e.target.value) }))
                                     setRecDropdownOpen(true)
                                 }}
                                 placeholder="กรอกเบอร์มือถือผู้รับเพื่อค้นหา (3 ตัวขึ้นไป)"
@@ -2626,7 +2630,7 @@ export default function CreateOrderPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                        {hasPaidOrders && (
+                        {isCatcherPaid && (
                             <>
                                 <button
                                     type="button"
