@@ -36,20 +36,31 @@ export function BoxSizeModal({
     open,
     onClose,
     onSelect,
+    initialItems,
+    initialTotal,
 }: {
     open: boolean
     onClose: () => void
     onSelect: (width: number, length: number, height: number, label: string) => void
+    initialItems?: ExpressSizeItem[]
+    initialTotal?: number
 }) {
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
-    const [total, setTotal] = useState(0)
-    const [items, setItems] = useState<ExpressSizeItem[]>([])
+    const [total, setTotal] = useState(initialTotal ?? 0)
+    const [items, setItems] = useState<ExpressSizeItem[]>(initialItems ?? [])
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
         if (!open) return
+        if (page === 1 && !search.trim() && initialItems && initialItems.length > 0) {
+            setItems(initialItems)
+            setTotal(initialTotal ?? initialItems.length)
+            setError(null)
+            setLoading(false)
+            return
+        }
         let cancelled = false
         async function load() {
             setLoading(true)
@@ -84,7 +95,7 @@ export function BoxSizeModal({
         return () => {
             cancelled = true
         }
-    }, [open, page, search])
+    }, [open, page, search, initialItems, initialTotal])
 
     if (!open) return null
 
@@ -92,7 +103,7 @@ export function BoxSizeModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-            <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-[#DCE9E7] bg-white shadow-xl">
+            <div className="flex w-full max-w-lg flex-col rounded-2xl border border-[#DCE9E7] bg-white shadow-xl">
                 <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                     <div>
                         <h3 className="text-base font-bold text-slate-900">เลือกขนาดกล่องในระบบ</h3>
@@ -120,13 +131,32 @@ export function BoxSizeModal({
                     />
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4">
+                <div className="h-[348px] overflow-y-auto p-4">
                     {loading ? (
-                        <div className="py-10 text-center text-sm text-slate-500">กำลังโหลดขนาดกล่อง...</div>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="กำลังโหลดขนาดกล่อง">
+                            {Array.from({ length: 10 }).map((_, idx) => (
+                                <div
+                                    key={idx}
+                                    className="flex h-[58px] items-center justify-between rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5"
+                                >
+                                    <div className="space-y-1.5">
+                                        <div className="h-3.5 w-16 rounded bg-slate-200 motion-safe:animate-pulse" />
+                                        <div className="h-3 w-24 rounded bg-slate-100 motion-safe:animate-pulse" />
+                                    </div>
+                                    <div className="h-6 w-11 rounded-lg bg-slate-200 motion-safe:animate-pulse" />
+                                </div>
+                            ))}
+                        </div>
                     ) : error ? (
-                        <div className="rounded-xl bg-rose-50 p-4 text-center text-sm text-rose-600">{error}</div>
+                        <div className="flex h-full items-center justify-center">
+                            <div className="rounded-xl bg-rose-50 px-4 py-3 text-center text-sm text-rose-600">
+                                {error}
+                            </div>
+                        </div>
                     ) : items.length === 0 ? (
-                        <div className="py-10 text-center text-sm text-slate-500">ไม่พบขนาดกล่องที่ค้นหา</div>
+                        <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                            ไม่พบขนาดกล่องที่ค้นหา
+                        </div>
                     ) : (
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             {items.map((item) => {
@@ -145,17 +175,17 @@ export function BoxSizeModal({
                                                 onClose()
                                             }
                                         }}
-                                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition hover:border-[#168579] hover:bg-[#F4F8F7] disabled:opacity-50"
+                                        className="flex h-[58px] items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition hover:border-[#168579] hover:bg-[#F4F8F7] disabled:opacity-50"
                                     >
-                                        <div>
-                                            <div className="text-sm font-bold text-slate-900">
-                                                กล่อง {item.sizeDescribe || '-'}
+                                        <div className="min-w-0 pr-2">
+                                            <div className="truncate text-sm font-bold text-slate-900">
+                                                {item.sizeDescribe || '-'}
                                             </div>
                                             <div className="text-xs tabular-nums text-slate-500">
                                                 {item.exhibitionSize} ซม.
                                             </div>
                                         </div>
-                                        <span className="rounded-lg bg-[#E5F3F0] px-2 py-1 text-xs font-semibold text-[#168579]">
+                                        <span className="shrink-0 rounded-lg bg-[#E5F3F0] px-2 py-1 text-xs font-semibold text-[#168579]">
                                             เลือก
                                         </span>
                                     </button>
@@ -170,7 +200,7 @@ export function BoxSizeModal({
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
-                            disabled={page <= 1}
+                            disabled={loading || page <= 1}
                             onClick={() => setPage((p) => Math.max(1, p - 1))}
                             className="rounded-lg border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
                         >
@@ -181,7 +211,7 @@ export function BoxSizeModal({
                         </span>
                         <button
                             type="button"
-                            disabled={page >= totalPages}
+                            disabled={loading || page >= totalPages}
                             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                             className="rounded-lg border border-slate-200 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
                         >

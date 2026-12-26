@@ -23,6 +23,8 @@ import type {
     CheckoutCounterResult,
     CodInfoResult,
     DeleteCounterOrderResult,
+    ExpressSizeItem,
+    ExpressSizeListResult,
     FreightOption,
     ParcelItemInput,
     PrintUrlResult,
@@ -287,6 +289,8 @@ export default function CreateOrderPage() {
 
     // Step 3: Parcel
     const [categories, setCategories] = useState<ArticleCategoryItem[]>([])
+    const [boxSizes, setBoxSizes] = useState<ExpressSizeItem[]>([])
+    const [boxSizesTotal, setBoxSizesTotal] = useState(0)
     const [keepParcelBasics, setKeepParcelBasics] = useState(false)
     const [parcelCategory, setParcelCategory] = useState<number>(2) // ของใช้
     const [width, setWidth] = useState<string>('')
@@ -399,13 +403,28 @@ export default function CreateOrderPage() {
         return () => document.removeEventListener('mousedown', handler)
     }, [])
 
-    // Load article categories
+    // Load article categories & initial box sizes
     useEffect(() => {
         fetch('/api/mysave/article-category', { credentials: 'include' })
             .then((r) => r.json() as Promise<ArticleCategoryResult>)
             .then((json) => {
                 if (json.code === 200 && Array.isArray(json.data) && json.data.length > 0) {
                     setCategories(json.data)
+                }
+            })
+            .catch(() => { })
+
+        fetch('/api/mysave/express-size/list', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ pageIndex: 1, pageSize: 10, total: 0, sizeDescribe: '' }),
+        })
+            .then((r) => r.json() as Promise<ExpressSizeListResult>)
+            .then((json) => {
+                if (json.code === 200 && json.data) {
+                    setBoxSizes(json.data.records ?? [])
+                    setBoxSizesTotal(json.data.total ?? 0)
                 }
             })
             .catch(() => { })
@@ -1625,6 +1644,49 @@ export default function CreateOrderPage() {
                                 เลือกขนาดกล่อง
                             </button>
                         </div>
+                        {boxSizes.length > 0 && (
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                {boxSizes.slice(0, 4).map((box) => {
+                                    const parts = (box.actualSize || box.exhibitionSize || '')
+                                        .split('*')
+                                        .map((v) => Number(v.trim()))
+                                    const valid =
+                                        parts.length === 3 && parts.every((n) => Number.isFinite(n) && n > 0)
+                                    if (!valid) return null
+                                    const isSelected =
+                                        width === String(parts[0]) &&
+                                        length === String(parts[1]) &&
+                                        height === String(parts[2])
+                                    return (
+                                        <button
+                                            key={box.id}
+                                            type="button"
+                                            disabled={isCatcherLocked}
+                                            onClick={() => {
+                                                setWidth(String(parts[0]))
+                                                setLength(String(parts[1]))
+                                                setHeight(String(parts[2]))
+                                            }}
+                                            className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                                                isSelected
+                                                    ? 'border-[#168579] bg-[#168579] text-white'
+                                                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#168579]/50 hover:bg-[#F4F8F7]'
+                                            }`}
+                                            title={`${box.sizeDescribe} (${box.exhibitionSize} ซม.)`}
+                                        >
+                                            {box.sizeDescribe || box.exhibitionSize}{' '}
+                                            <span
+                                                className={`tabular-nums font-normal ${
+                                                    isSelected ? 'text-white/85' : 'text-slate-400'
+                                                }`}
+                                            >
+                                                ({box.exhibitionSize})
+                                            </span>
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        )}
                     </div>
 
                     <div>
@@ -2561,6 +2623,8 @@ export default function CreateOrderPage() {
             <BoxSizeModal
                 open={boxModalOpen}
                 onClose={() => setBoxModalOpen(false)}
+                initialItems={boxSizes}
+                initialTotal={boxSizesTotal}
                 onSelect={(w, l, h) => {
                     setWidth(String(w))
                     setLength(String(l))
