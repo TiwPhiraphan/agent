@@ -324,6 +324,7 @@ export default function CreateOrderPage() {
     const [addingExpressCode, setAddingExpressCode] = useState<string | null>(null)
     const [visibleCols, setVisibleCols] = useState({
         carrier: true,
+        shopPrice: true,
         price: true,
         profit: true,
         duration: true,
@@ -1874,6 +1875,7 @@ export default function CreateOrderPage() {
                     {(
                         [
                             ['carrier', 'บริษัทขนส่ง'],
+                            ['shopPrice', 'ราคาขาย'],
                             ['price', 'ค่าขนส่ง'],
                             ['profit', 'รายได้'],
                             ['duration', 'ระยะเวลา'],
@@ -1907,6 +1909,7 @@ export default function CreateOrderPage() {
                                 <thead className="bg-[#F4F8F7] text-xs font-semibold text-slate-600">
                                     <tr>
                                         {visibleCols.carrier && <th className="px-4 py-3">บริษัทขนส่ง</th>}
+                                        {visibleCols.shopPrice && <th className="px-4 py-3 text-right">ราคาขาย</th>}
                                         {visibleCols.price && <th className="px-4 py-3 text-right">ค่าขนส่ง</th>}
                                         {visibleCols.cost && <th className="px-4 py-3 text-right">ต้นทุน</th>}
                                         {visibleCols.profit && <th className="px-4 py-3 text-right">รายได้</th>}
@@ -1956,6 +1959,13 @@ export default function CreateOrderPage() {
                                                                 )}
                                                             </div>
                                                         </div>
+                                                    </td>
+                                                )}
+                                                {visibleCols.shopPrice && (
+                                                    <td className="px-4 py-3 text-right font-extrabold tabular-nums text-[#168579]">
+                                                        {typeof f.shopPrice === 'number' && f.shopPrice > 0
+                                                            ? `฿${formatBalance(f.shopPrice)}`
+                                                            : '-'}
                                                     </td>
                                                 )}
                                                 {visibleCols.price && (
@@ -2052,11 +2062,22 @@ export default function CreateOrderPage() {
                                                     )}
                                                 </div>
                                             </div>
-                                            {visibleCols.price && (
+                                            {(visibleCols.shopPrice || visibleCols.price) && (
                                                 <div className="text-right">
-                                                    <div className="text-base font-extrabold tabular-nums text-[#183C43]">
-                                                        ฿{formatBalance(userTotal)}
-                                                    </div>
+                                                    {visibleCols.shopPrice && typeof f.shopPrice === 'number' && f.shopPrice > 0 ? (
+                                                        <div className="text-base font-extrabold tabular-nums text-[#168579]">
+                                                            ฿{formatBalance(f.shopPrice)}
+                                                        </div>
+                                                    ) : visibleCols.price ? (
+                                                        <div className="text-base font-extrabold tabular-nums text-[#183C43]">
+                                                            ฿{formatBalance(userTotal)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.shopPrice && visibleCols.price && typeof f.shopPrice === 'number' && f.shopPrice > 0 && (
+                                                        <div className="text-[11px] tabular-nums text-slate-500">
+                                                            ขนส่ง ฿{formatBalance(userTotal)}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             )}
                                         </div>
@@ -2259,6 +2280,7 @@ export default function CreateOrderPage() {
                                         <tr ref={dataHeaderRowRef}>
                                             <th scope="col" className="w-28 min-w-28 px-4 py-3.5">ขนส่ง</th>
                                             <th scope="col" className="w-44 min-w-44 px-4 py-3.5">เลขพัสดุ</th>
+                                            <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ราคาขาย</th>
                                             <th scope="col" className="w-24 min-w-24 px-4 py-3.5 text-right">ราคา</th>
                                             <th scope="col" className="w-28 min-w-28 px-4 py-3.5">การชำระเงิน</th>
                                             <th scope="col" className="w-24 min-w-24 px-4 py-3.5">การพิมพ์</th>
@@ -2293,6 +2315,11 @@ export default function CreateOrderPage() {
                                                                 ยังไม่สร้างออเดอร์
                                                             </span>
                                                         )}
+                                                    </td>
+                                                    <td className="px-4 py-2 text-right font-extrabold tabular-nums text-[#168579]">
+                                                        {typeof o.shopPrice === 'number' && o.shopPrice > 0
+                                                            ? `฿${formatBalance(o.shopPrice)}`
+                                                            : '-'}
                                                     </td>
                                                     <td className="px-4 py-2 text-right font-bold tabular-nums text-slate-900">
                                                         ฿{formatBalance(o.userPayFee)}
@@ -2478,7 +2505,16 @@ export default function CreateOrderPage() {
                                             <div className="text-right">
                                                 <p className="text-slate-500">ราคา / น้ำหนัก</p>
                                                 <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#183C43]">
-                                                    ฿{formatBalance(o.userPayFee)}
+                                                    {typeof o.shopPrice === 'number' && o.shopPrice > 0 ? (
+                                                        <span className="text-[#168579]">
+                                                            ฿{formatBalance(o.shopPrice)}{' '}
+                                                            <span className="text-[11px] font-medium text-slate-500">
+                                                                (฿{formatBalance(o.userPayFee)})
+                                                            </span>
+                                                        </span>
+                                                    ) : (
+                                                        `฿${formatBalance(o.userPayFee)}`
+                                                    )}
                                                 </p>
                                                 <p className="tabular-nums text-slate-500">
                                                     {o.weight} กก. • {o.width}×{o.length}×{o.height}
@@ -2562,6 +2598,19 @@ export default function CreateOrderPage() {
                                 ฿{formatBalance(totalPriceDisplay)}
                             </div>
                         </div>
+                        {catcherOrders.some((o) => typeof o.shopPrice === 'number' && o.shopPrice > 0) && (
+                            <div>
+                                <span className="text-xs font-semibold text-slate-500">รวมราคาขาย (หน้าร้าน)</span>
+                                <div className="text-2xl font-extrabold tabular-nums text-[#168579]">
+                                    ฿{formatBalance(
+                                        catcherOrders.reduce(
+                                            (sum, o) => sum + Number(o.shopPrice || o.userPayFee || 0),
+                                            0,
+                                        ),
+                                    )}
+                                </div>
+                            </div>
+                        )}
                         {counterPrice && typeof counterPrice.rebateFee === 'number' && (
                             <div className="text-xs text-slate-600">
                                 ต้นทุน:{' '}

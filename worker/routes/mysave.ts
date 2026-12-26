@@ -89,7 +89,53 @@ import type {
 import type { Result as PackageInfoResult } from '../types/mysave/package-info'
 
 const MYSAVE_BASE = 'https://api.mysave.co/express_v2'
+const MALIN_QUOTE_URL = 'https://thaipost.maskflow.online/api/rates/quote'
 const VALID_EXPRESS_CODES = new Set(['', 'FLASH', 'KEX', 'THAIPOST'])
+
+type MalinExpressCode = 'KEX' | 'FLASH' | 'THAIPOST' | 'FLASHBULKY' | 'FLASHFRUIT'
+
+function mapToMalinExpress(code?: string | null, name?: string | null): MalinExpressCode | null {
+    const raw = (code ?? '').trim().toUpperCase().replace(/[\s_-]+/g, '')
+    if (raw === 'KEX' || raw === 'KERRY' || raw === 'KERRYEXPRESS') return 'KEX'
+    if (raw === 'FLASH' || raw === 'FLASHEXPRESS') return 'FLASH'
+    if (raw === 'THAIPOST' || raw === 'THAILANDPOST') return 'THAIPOST'
+    if (raw === 'FLASHBULKY') return 'FLASHBULKY'
+    if (raw === 'FLASHFRUIT') return 'FLASHFRUIT'
+
+    const upperName = (name ?? '').toUpperCase()
+    if (upperName.includes('FLASHBULKY') || upperName.includes('FLASH BULKY')) return 'FLASHBULKY'
+    if (upperName.includes('FLASHFRUIT') || upperName.includes('FLASH FRUIT')) return 'FLASHFRUIT'
+    if (upperName.includes('KEX') || upperName.includes('KERRY')) return 'KEX'
+    if (upperName.includes('FLASH')) return 'FLASH'
+    if (upperName.includes('THAIPOST') || upperName.includes('ไปรษณีย์ไทย')) return 'THAIPOST'
+    return null
+}
+
+type MalinQuoteInput = {
+    express: MalinExpressCode
+    zipcode: string
+    weight: number
+    size: number
+    fallback: number
+}
+
+async function fetchMalinShopPrices(items: MalinQuoteInput[]): Promise<number[] | null> {
+    if (items.length === 0) return []
+    try {
+        const res = await fetch(MALIN_QUOTE_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items }),
+            signal: AbortSignal.timeout(5_000),
+        })
+        if (!res.ok) return null
+        const json = (await res.json()) as { data?: Array<{ express: string; price: number }> }
+        if (!Array.isArray(json?.data)) return null
+        return json.data.map((d) => Number(d.price || 0))
+    } catch {
+        return null
+    }
+}
 const PACKAGE_COUNT_EXPRESS_GROUPS: Array<{
     target: keyof PackageCountsData
     codes: string[]
@@ -1159,6 +1205,43 @@ mysave.post('/freight/query', async (ctx) => {
         body,
         { signal: AbortSignal.timeout(25_000) },
     )
+    if (result.code === 200 && Array.isArray(result.data) && result.data.length > 0) {
+        const size = Number(body.width || 0) + Number(body.length || 0) + Number(body.height || 0)
+        const weight = Number(body.weight || 0)
+        const zipcode = String(body.recPostCode || '').trim()
+        const validDims =
+            /^\d{5}$/.test(zipcode) &&
+            Number.isFinite(weight) &&
+            weight >= 0.01 &&
+            weight <= 50 &&
+            Number.isFinite(size) &&
+            size >= 3 &&
+            size <= 300
+
+        if (validDims) {
+            const quoteItems: MalinQuoteInput[] = []
+            const quoteIndices: number[] = []
+            result.data.forEach((f, idx) => {
+                const express = mapToMalinExpress(f.expressCode, f.expressName)
+                if (!express) return
+                const fallback = Math.max(0, Number(f.userFreightFee ?? f.freightFee ?? 0))
+                quoteItems.push({ express, zipcode, weight, size, fallback })
+                quoteIndices.push(idx)
+            })
+            if (quoteItems.length > 0) {
+                const prices = await fetchMalinShopPrices(quoteItems)
+                if (prices && Array.isArray(result.data)) {
+                    const options = result.data
+                    quoteIndices.forEach((dataIdx, qIdx) => {
+                        const p = prices[qIdx]
+                        if (typeof p === 'number' && p > 0) {
+                            options[dataIdx].shopPrice = p
+                        }
+                    })
+                }
+            }
+        }
+    }
     return forwardJsonResult(ctx, result, 'ไม่สามารถคำนวณค่าขนส่งได้')
 })
 
@@ -1242,6 +1325,48 @@ mysave.post('/cashcounter/order-list', async (ctx) => {
         },
         { signal: AbortSignal.timeout(15_000) },
     )
+    if (
+        result.code === 200 &&
+        result.data &&
+        Array.isArray(result.data.cashCounterOrderList) &&
+        result.data.cashCounterOrderList.length > 0
+    ) {
+        const quoteItems: MalinQuoteInput[] = []
+        const quoteIndices: number[] = []
+        result.data.cashCounterOrderList.forEach((o, idx) => {
+            const express = mapToMalinExpress(o.expressCode, o.expressName)
+            const zipcode = String(o.recPostCode || '').trim()
+            const weight = Number(o.weight || 0)
+            const size = Number(o.width || 0) + Number(o.length || 0) + Number(o.height || 0)
+            if (
+                !express ||
+                !/^\d{5}$/.test(zipcode) ||
+                !Number.isFinite(weight) ||
+                weight < 0.01 ||
+                weight > 50 ||
+                !Number.isFinite(size) ||
+                size < 3 ||
+                size > 300
+            ) {
+                return
+            }
+            const fallback = Math.max(0, Number(o.userFreightFee ?? o.userPayFee ?? 0))
+            quoteItems.push({ express, zipcode, weight, size, fallback })
+            quoteIndices.push(idx)
+        })
+        if (quoteItems.length > 0) {
+            const prices = await fetchMalinShopPrices(quoteItems)
+            if (prices && result.data) {
+                const orders = result.data.cashCounterOrderList
+                quoteIndices.forEach((orderIdx, qIdx) => {
+                    const p = prices[qIdx]
+                    if (typeof p === 'number' && p > 0) {
+                        orders[orderIdx].shopPrice = p
+                    }
+                })
+            }
+        }
+    }
     return forwardJsonResult(ctx, result, 'ไม่สามารถโหลดรายการใน Catcher ได้')
 })
 

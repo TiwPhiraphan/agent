@@ -213,6 +213,7 @@ export type FreightOption = {
     insuranceCompanyList: InsuranceCompanyOption[] | null
     sort: number
     disableReason?: string | null
+    shopPrice?: number | null
 }
 export type QueryFreightResult = MysaveEnvelope<FreightOption[]>
 
@@ -419,6 +420,7 @@ export type CashCounterOrderItem = {
     codInfoId: string
     codAccountId: string
     createTime: string
+    shopPrice?: number | null
 }
 
 export type CashCounterOrderListResult = MysaveEnvelope<{
