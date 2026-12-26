@@ -45,8 +45,92 @@ type CourierFilters = {
 
 const PAGE_SIZES = [10, 30, 50, 100]
 
+const THAI_CHAR_REGEX = /[\u0E00-\u0E7F]/g
+
+// แปลงคีย์บอร์ดภาษาไทย (Kedmanee) เป็นภาษาอังกฤษ (QWERTY) สำหรับเลขพัสดุ
+const THAI_TO_EN_MAP: Record<string, string> = {
+    'ๅ': '1',
+    'ภ': '4',
+    'ถ': '5',
+    'ุ': '6',
+    'ึ': '7',
+    'ค': '8',
+    'ต': '9',
+    'จ': '0',
+    'ข': '-',
+    '๑': '2',
+    '๒': '3',
+    '๓': '4',
+    '๔': '5',
+    'ู': '6',
+    '฿': '7',
+    '๕': '8',
+    '๖': '9',
+    '๗': '0',
+    'ๆ': 'q',
+    'ไ': 'w',
+    'ำ': 'e',
+    'พ': 'r',
+    'ะ': 't',
+    'ั': 'y',
+    'ี': 'u',
+    'ร': 'i',
+    'น': 'o',
+    'ย': 'p',
+    'ฟ': 'a',
+    'ห': 's',
+    'ก': 'd',
+    'ด': 'f',
+    'เ': 'g',
+    '้': 'h',
+    '่': 'j',
+    'า': 'k',
+    'ส': 'l',
+    'ผ': 'z',
+    'ป': 'x',
+    'แ': 'c',
+    'อ': 'v',
+    'ิ': 'b',
+    'ื': 'n',
+    'ท': 'm',
+    '๐': 'Q',
+    '"': 'W',
+    'ฎ': 'E',
+    'ฑ': 'R',
+    'ธ': 'T',
+    'ํ': 'Y',
+    '๊': 'U',
+    'ณ': 'I',
+    'ฯ': 'O',
+    'ญ': 'P',
+    'ฤ': 'A',
+    'ฆ': 'S',
+    'ฏ': 'D',
+    'โ': 'F',
+    'ฌ': 'G',
+    '็': 'H',
+    '๋': 'J',
+    'ษ': 'K',
+    'ศ': 'L',
+    '(': 'Z',
+    ')': 'X',
+    'ฉ': 'C',
+    'ฮ': 'V',
+    'ฺ': 'B',
+    '์': 'N',
+    '?': 'M',
+}
+
+function normalizeTrackingInput(value: string): string {
+    let out = ''
+    for (const ch of value) {
+        out += THAI_TO_EN_MAP[ch] ?? ch
+    }
+    return out.replace(THAI_CHAR_REGEX, '')
+}
+
 function parseTrackingTokens(raw: string): string[] {
-    return raw
+    return normalizeTrackingInput(raw)
         .split(/[\s,;|\n\r]+/)
         .map((item) => item.trim().toUpperCase())
         .filter(Boolean)
@@ -214,6 +298,10 @@ export default function DropOffPage() {
         return outcome
     }, [])
 
+    const handleScanInputChange = (rawValue: string) => {
+        setScanInput(normalizeTrackingInput(rawValue))
+    }
+
     const handleInputFormSubmit = (event: SubmitEvent) => {
         event.preventDefault()
         const tokens = parseTrackingTokens(scanInput)
@@ -231,6 +319,8 @@ export default function DropOffPage() {
             addPnosToStage(tokens)
             setScanInput('')
             inputRef.current?.focus()
+        } else if (normalizeTrackingInput(text) !== text) {
+            event.preventDefault()
         }
     }
 
@@ -626,8 +716,11 @@ export default function DropOffPage() {
                             ref={inputRef}
                             type="text"
                             autoFocus
+                            autoCapitalize="characters"
+                            autoCorrect="off"
+                            spellCheck={false}
                             value={scanInput}
-                            onChange={(e) => setScanInput(e.target.value)}
+                            onChange={(e) => handleScanInputChange(e.target.value)}
                             onPaste={handleInputPaste}
                             placeholder="สแกน หรือกรอกเลขพัสดุ เช่น TH35029GUKYP3D แล้วกด Enter"
                             className="w-full min-w-0 flex-1 bg-transparent px-3 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
@@ -1014,7 +1107,9 @@ export default function DropOffPage() {
                                 <input
                                     type="text"
                                     value={receivedSearch}
-                                    onChange={(e) => setReceivedSearch(e.target.value)}
+                                    onChange={(e) =>
+                                        setReceivedSearch(normalizeTrackingInput(e.target.value))
+                                    }
                                     placeholder="ค้นหาเลขพัสดุ..."
                                     className="w-40 rounded-xl border border-[#DCE9E7] bg-[#F4F8F7] px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#168579] focus:bg-white focus:outline-none sm:w-48"
                                 />
@@ -1282,7 +1377,10 @@ export default function DropOffPage() {
                                 type="text"
                                 value={courierFilters.pno}
                                 onChange={(e) =>
-                                    setCourierFilters((f) => ({ ...f, pno: e.target.value }))
+                                    setCourierFilters((f) => ({
+                                        ...f,
+                                        pno: normalizeTrackingInput(e.target.value),
+                                    }))
                                 }
                                 placeholder="เลขพัสดุ (pno)"
                                 className="rounded-xl border border-[#DCE9E7] bg-[#F4F8F7] px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#168579] focus:bg-white focus:outline-none"
