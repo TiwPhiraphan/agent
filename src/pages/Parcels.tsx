@@ -668,6 +668,7 @@ export default function ParcelsPage() {
     const [cancelError, setCancelError] = useState<string | null>(null)
     const [selectedLabelIds, setSelectedLabelIds] = useState<Set<string>>(() => new Set())
     const [labelPrintLoading, setLabelPrintLoading] = useState(false)
+    const [receiptPrintLoading, setReceiptPrintLoading] = useState(false)
     const [labelPrintError, setLabelPrintError] = useState<string | null>(null)
     const selectAllRef = useRef<HTMLInputElement | null>(null)
     const dataHeaderRowRef = useRef<HTMLTableRowElement | null>(null)
@@ -1040,7 +1041,7 @@ export default function ParcelsPage() {
         const selected = data?.records.filter(
             (parcel) => selectedLabelIds.has(parcel.id) && hasPrintableLabel(parcel),
         ) ?? []
-        if (!selected.length || labelPrintLoading) return
+        if (!selected.length || labelPrintLoading || receiptPrintLoading) return
 
         setLabelPrintLoading(true)
         setLabelPrintError(null)
@@ -1067,6 +1068,74 @@ export default function ParcelsPage() {
             setActionNotice(`เปิดใบปะหน้าสำหรับ ${selected.length} รายการแล้ว`)
         } finally {
             setLabelPrintLoading(false)
+        }
+    }
+
+    async function printSelectedReceipts() {
+        const selected = data?.records.filter((parcel) => selectedLabelIds.has(parcel.id)) ?? []
+        if (!selected.length || labelPrintLoading || receiptPrintLoading) return
+
+        const printable = selected.filter(
+            (parcel) => hasPrintableReceipt(parcel) || Boolean(getParcelFileUrl(parcel.receiptPath)),
+        )
+        if (printable.length === 0) {
+            setLabelPrintError('รายการที่เลือกยังไม่มีข้อมูลใบเสร็จ')
+            return
+        }
+
+        const groups = new Map<string, ParcelRecord[]>()
+        for (const parcel of printable) {
+            const key = parcel.batchNum.trim() || `__fallback_${parcel.id}`
+            const list = groups.get(key) ?? []
+            list.push(parcel)
+            groups.set(key, list)
+        }
+
+        setReceiptPrintLoading(true)
+        setLabelPrintError(null)
+        try {
+            const client = new session.init()
+            let openedCount = 0
+            for (const [key, group] of groups.entries()) {
+                const first = group[0]
+                const fallbackUrl = getParcelFileUrl(first.receiptPath)
+                if (key.startsWith('__fallback_')) {
+                    if (fallbackUrl) {
+                        window.open(fallbackUrl, '_blank', 'noopener,noreferrer')
+                        openedCount += 1
+                    }
+                    continue
+                }
+                const outcome = await openPrintWindowWithUrl(async () => {
+                    const result = await client.fetch<PrintReceiptPayload, PrintReceiptResult>(
+                        'POST',
+                        '/api/mysave/print-receipt',
+                        {
+                            cashCounterId: key,
+                            counterOrderIdList: group.map((p) => p.id),
+                        },
+                    )
+                    const printUrl = result.data?.url ? getParcelFileUrl(result.data.url) : null
+                    if (result.code !== 200 || !printUrl) {
+                        if (fallbackUrl) return fallbackUrl
+                        throw new Error(result.msg || 'ไม่สามารถสร้างใบเสร็จได้')
+                    }
+                    return printUrl
+                }, 'ไม่สามารถสร้างใบเสร็จได้')
+
+                if (outcome.ok === false) {
+                    setLabelPrintError(outcome.error)
+                    return
+                }
+                openedCount += 1
+            }
+
+            if (openedCount > 0) {
+                setSelectedLabelIds(new Set())
+                setActionNotice(`เปิดใบเสร็จสำหรับ ${printable.length} รายการแล้ว`)
+            }
+        } finally {
+            setReceiptPrintLoading(false)
         }
     }
 
@@ -1321,7 +1390,7 @@ export default function ParcelsPage() {
                                         </th>
                                         <th scope="col" className="w-40 min-w-40 px-5 py-3.5">วันที่</th>
                                         <th scope="col" className="w-32.5 min-w-32.5 px-5 py-3.5">ขนส่ง</th>
-                                        <th scope="col" className="w-55 min-w-55 px-5 py-3.5">เลขพัสดุ</th>
+                                        <th scope="col" className="w-64 min-w-64 px-5 py-3.5">เลขพัสดุ</th>
                                         <th scope="col" className="w-37 min-w-37 px-5 py-3.5">สถานะออเดอร์</th>
                                         <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้ส่ง</th>
                                         <th scope="col" className="whitespace-nowrap px-5 py-3.5">ผู้รับ</th>
@@ -1354,14 +1423,14 @@ export default function ParcelsPage() {
                                                     {parcel.expressName || parcel.expressCode || '—'}
                                                 </p>
                                             </td>
-                                            <td className="w-55 min-w-55 px-5 py-2">
+                                            <td className="w-64 min-w-64 px-5 py-2">
                                                 {getTrackingNumber(parcel) ? (
                                                     <div className="flex items-center gap-1.5">
                                                         <a
                                                             href={`https://thaipost.maskflow.online/tracking/fle/${encodeURIComponent(getTrackingNumber(parcel))}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="w-30 shrink-0 truncate font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2 hover:text-[#183C43] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168579]"
+                                                            className="shrink-0 whitespace-nowrap font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2 hover:text-[#183C43] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#168579]"
                                                         >
                                                             {getTrackingNumber(parcel)}
                                                         </a>
@@ -1471,7 +1540,7 @@ export default function ParcelsPage() {
                                                     href={`https://thaipost.maskflow.online/tracking/fle/${encodeURIComponent(getTrackingNumber(parcel))}`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="w-30 shrink-0 truncate font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2"
+                                                    className="shrink-0 whitespace-nowrap font-mono font-semibold tracking-[0.04em] text-[#126E65] underline decoration-[#9BCBC3] underline-offset-2"
                                                 >
                                                     {getTrackingNumber(parcel)}
                                                 </a>
@@ -1612,8 +1681,19 @@ export default function ParcelsPage() {
                         </div>
                         <button
                             type="button"
+                            onClick={() => void printSelectedReceipts()}
+                            disabled={labelPrintLoading || receiptPrintLoading}
+                            className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />
+                            </svg>
+                            {receiptPrintLoading ? 'กำลังสร้าง...' : 'พิมพ์บิล'}
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => void printSelectedLabels()}
-                            disabled={labelPrintLoading}
+                            disabled={labelPrintLoading || receiptPrintLoading}
                             className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-[#183C43] transition hover:bg-[#E5F3F0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
                         >
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-4" aria-hidden="true">
@@ -1627,7 +1707,7 @@ export default function ParcelsPage() {
                                 setSelectedLabelIds(new Set())
                                 setLabelPrintError(null)
                             }}
-                            disabled={labelPrintLoading}
+                            disabled={labelPrintLoading || receiptPrintLoading}
                             aria-label="ล้างรายการที่เลือก"
                             className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
                         >
